@@ -29,7 +29,7 @@ All three are run on BIRD benchmark questions that come with gold SQL.
 
 - Python 3.11+ (🟡 proposed), with a virtual environment.
 - LangGraph for orchestration.
-- Anthropic Claude API for every LLM role. The model name comes from config; the same model is used for all roles.
+- LLM: a local model via Ollama for development, and Anthropic Claude (Haiku 5.5) for the pre-freeze check and the final run (DECISIONS D5). Provider and model come from config; within a run, the same model is used for all roles.
 - SQLite (BIRD databases), always opened read-only.
 - Gradio for the demo UI.
 - pytest for tests.
@@ -67,7 +67,7 @@ tests/
    - Never edit gold SQL or the splits.
 4. **Control cost.**
    - Unit tests never call the real API; use a fake LLM.
-   - Ask before any run that makes more than ~20 real LLM calls.
+   - Ask before any run that makes more than ~20 real Claude API calls. Local-model (Ollama) calls are free and need no approval.
    - Log tokens, cost and latency for every call.
 5. **Ask before:** adding a dependency, changing the folder layout, changing a decision, deleting files, or committing or pushing.
 6. **No Claude attribution in git.** Never add Claude (or any AI) as a co-author or contributor. No `Co-Authored-By: Claude ...` trailers in commit messages, and no "Generated with Claude Code" lines in PR descriptions. Grace is the only author.
@@ -101,7 +101,7 @@ Grace is an MS CS (AI/ML) student. She must understand and be able to defend eve
 - **Prompts:**
   - Each prompt lives in its own file in `prompts/`, never inline.
   - Agent outputs that code depends on (plan, verdict) are requested in a structured format and validated.
-- **All Claude calls go through `llm.py`.** It handles the model name, a low-randomness setting, limited retries with backoff on API errors, and logging of tokens, cost and latency.
+- **All LLM calls (local and Claude) go through `llm.py`.** It handles the model name, a low-randomness setting, limited retries with backoff on API errors, and logging of tokens, cost and latency.
 - **Executor:** has a query timeout, and returns errors as data (never crashes the graph).
 - **Traces:** save the full state history of every run as JSON, so any answer can be traced step by step.
 - **Errors:** handle them explicitly with clear messages. Never swallow exceptions silently.

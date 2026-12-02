@@ -40,7 +40,7 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 | `question` | str | start | Planner, Writer, Reviewer, Explainer | User's question, unchanged |
 | `db_id` | str | start | Executor | Which BIRD database |
 | `schema_text` | str | start | Planner, Writer, Reviewer | Schema shown to the LLM (§5) |
-| `hint` | str \| None | start | Planner, Writer, Reviewer | BIRD "evidence" hint, if used (❓ §9) |
+| `hint` | str \| None | start | Planner, Writer, Reviewer | BIRD "evidence" hint, given to every setup (DECISIONS D13) |
 | `plan` | Plan \| None | Planner | Writer, Reviewer | Structured plan (§3.1) |
 | `assumptions` | list[str] | Planner | Explainer | Interpretations the Planner chose |
 | `sql` | str \| None | Writer | Executor, Reviewer | Current SQL attempt |
@@ -205,6 +205,6 @@ Routing functions are pure, meaning they only look at the state, and each one is
 
 ## 9. Open questions ❓
 
-1. **BIRD hints ("evidence"):** give them to all setups or none? Including them is closer to how BIRD is usually reported; excluding them makes the task harder. The rule must be identical across setups.
+1. ~~**BIRD hints ("evidence"):** give them to all setups or none?~~ **Resolved 2026-12-02:** included for every setup (DECISIONS D13).
 2. **Preview size:** is 20 rows enough for the Reviewer to judge results? Check on the practice set.
 3. **Planner output check:** should code validate that the plan's tables exist in the schema before the SQL Writer runs? This adds safety but also complexity.

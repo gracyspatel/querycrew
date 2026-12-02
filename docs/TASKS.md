@@ -12,7 +12,7 @@ Rules: `../CLAUDE.md` · Decisions: `../DECISIONS.md` · Contracts: `DESIGN.md` 
 | Day | Stages |
 |---|---|
 | Wed Dec 2 | Stage 0, Stage 1 |
-| Thu Dec 3 | Stage 2 (needs budget decision D5 by Thursday) |
+| Thu Dec 3 | Stage 2 |
 | Fri Dec 4 | Stage 3 |
 | Sat Dec 5 | Stage 4, freeze, Stage 5 |
 | Sun Dec 6 | Stages 6, 7, 8 |
@@ -33,9 +33,9 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 0: Finalize decisions
 
-- [ ] **T0.1** Settle the budget (D5): USC credits, or a fallback option. Update `DECISIONS.md`.
-- [ ] **T0.2** Decide hints in or out (DESIGN §9 Q1, EVAL §2.3). Update all three docs.
-- [ ] **T0.3** Confirm or adjust the 🟡 proposals: scope cuts (D9), retry limit (D11), split sizes, scoring rules.
+- [x] **T0.1** Settle the budget (D5): USC credits, or a fallback option. Update `DECISIONS.md`. → Local model for development, Haiku for the pre-freeze check and final run.
+- [x] **T0.2** Decide hints in or out (DESIGN §9 Q1, EVAL §2.3). Update all three docs. → Included (D13).
+- [x] **T0.3** Confirm or adjust the 🟡 proposals: scope cuts (D9), retry limit (D11), split sizes, scoring rules. → All accepted.
 
 **Done when:** no 🔴 items left in `DECISIONS.md`.
 **Understand:** Why do hints have to be the same for every setup?
@@ -49,6 +49,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Create `.env` from `.env.example`.
   - Fill in the **Commands** section of `CLAUDE.md`.
   - **Done when:** `pytest` runs (0 tests is fine) and `.env` is listed by `git status --ignored`, never as a tracked file.
+- [ ] **T1.1b Local model setup** (DECISIONS D5).
+  - Install Ollama, and pick a local model that runs well on this Mac and can write SQL.
+  - Pick the Python package for talking to Ollama (new dependency: ask first).
+  - Record both choices in `DECISIONS.md` D4.
+  - **Done when:** one prompt sent from Python gets an answer from the local model.
 - [ ] **T1.2 Download BIRD Mini-Dev (SQLite).**
   - Download it into `data/raw/`.
   - Write a short `data/README.md` with the source link, license (CC BY-SA 4.0) and download steps.
@@ -78,10 +83,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 - [ ] **T2.1 Config and `llm.py`.**
   - Load settings from `.env`.
-  - One function to call Claude, with retries and backoff on API errors.
-  - Log every call (role, tokens, cost, latency).
+  - One function to call the LLM, with retries and backoff on API errors.
+  - Two providers, chosen by config: the local model (development) and Claude Haiku (pre-freeze check and final run).
+  - Log every call (role, provider, tokens, cost, latency). Local calls cost $0.
   - Include a fake LLM for tests.
-  - **Done when:** unit tests pass with the fake, and **one** real test call works and is logged.
+  - **Done when:** unit tests pass with the fake, **one** real local call works and is logged, and **one** real Claude call works and is logged (needs the $5 credit).
 - [ ] **T2.2 Executor** (DESIGN §4).
   - Read-only connection, single-SELECT check, timeout.
   - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.
@@ -98,10 +104,10 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Graph: Writer → Executor → END.
   - `eval/run_eval.py` runs a setup on a split and writes per-question records (EVAL §5).
   - **Done when:** a run on practice produces a results file and a summary.
-- [ ] **T2.6 Baseline run and real cost.**
-  - Run Setup A on all 30 practice questions.
-  - Replace the cost estimate in `DECISIONS.md` D4 with the measured cost per question.
-  - **Done when:** practice accuracy for Setup A is recorded and the cost estimate is updated.
+- [ ] **T2.6 Baseline run.**
+  - Run Setup A on all 30 practice questions, with the local model.
+  - Record tokens per question, so the Haiku cost can be estimated (real Haiku cost is measured in T4.4).
+  - **Done when:** practice accuracy for Setup A (local model) is recorded.
 
 **Understand:** Why must the scorer exist before the crew? What would go wrong if we judged progress by reading a few answers by eye?
 
@@ -140,10 +146,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [ ] **T4.4 Practice tuning.**
   - Improve prompts using **practice only**.
   - Keep a short log of what changed and why.
-  - **Done when:** you're satisfied, or the time box (🟡 3 hours) runs out.
+  - **Haiku practice check (required, DECISIONS D5):** run A, B and C on practice once with Haiku. Retune prompts on those results, and replace the cost estimate in `DECISIONS.md` D4 with the measured Haiku cost per question.
+  - **Done when:** the Haiku practice check is done and you're satisfied, or the time box (🟡 3 hours) runs out.
 - [ ] **T4.5 Freeze.**
-  - Commit everything and tag `eval-freeze`.
-  - Estimate the final run's cost (EVAL §9).
+  - Set the config to Haiku. Commit everything and tag `eval-freeze`.
+  - Estimate the final run's cost from the Haiku logs (EVAL §9).
   - **Done when:** the tag exists and the cost estimate fits the budget.
 
 **Understand:** Why does the same SQL Writer prompt have to be used in A, B and C?

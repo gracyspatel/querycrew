@@ -46,8 +46,8 @@ Use **3 databases**, all questions from each (counts from the Mini-Dev README):
 
 🔍 If any of these schemas is too long, or the difficulty mix is very lopsided, swap in another Mini-Dev database with a similar question count. Record the swap in `DECISIONS.md`.
 
-### 2.3 Hints ❓
-Whether all setups receive BIRD's `evidence` hint is an open decision (DESIGN §9, Q1). Whatever is chosen applies to **every setup** and is recorded here and in `DECISIONS.md`.
+### 2.3 Hints ✅
+Every setup (A, B and C) receives BIRD's `evidence` hint for each question, passed the same way through the shared prompt template (DECISIONS D13).
 
 ---
 
@@ -182,7 +182,7 @@ For every **wrong** test answer in B and C (and a sample from A if time allows),
 | Wrong aggregation | COUNT vs SUM, missing GROUP BY |
 | Join error | Duplicate rows, wrong join key |
 | Misread question | Answered a different question |
-| Hint misuse | Ignored or misapplied the `evidence` hint (if hints are used) |
+| Hint misuse | Ignored or misapplied the `evidence` hint |
 | Reviewer false approval | Wrong result approved |
 | Reviewer false rejection | Correct result rejected, later broken |
 | Gold/tie issue | Gold ambiguous, or a tie case (§5) |
@@ -194,7 +194,7 @@ The output is a count per category per setup, plus 2–3 short worked examples t
 
 ## 9. Budget guard 🟡
 
-- Before the final run, estimate its cost from the practice-set logs: cost per question × 100 × 3 setups.
+- Before the final run, estimate its cost from the **Haiku** practice-check logs (T4.4), not the local-model logs: cost per question × 100 × 3 setups.
 - If the estimate exceeds the available budget (DECISIONS D5), shrink the test set **before** looking at any results, never after. Record the change.
 - Practice runs should use the smallest set that answers the question being debugged.
 
@@ -204,7 +204,7 @@ The output is a count per category per setup, plus 2–3 short worked examples t
 
 | Item | Status |
 |---|---|
-| Hints in or out (§2.3) | ❓ Grace to decide |
+| Hints in or out (§2.3) | ✅ Included (D13) |
 | Confirm the 3 databases after checking schema length (§2.2) | 🔍 Stage 1 |
 | Confirm the scoring rule matches BIRD's `evaluation_ex.py` (§5) | 🔍 Stage 1 |
 | Record the `test.json` checksum (§3) | After splitting |
