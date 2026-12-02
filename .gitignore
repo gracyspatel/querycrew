@@ -1,0 +1,32 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Raw BIRD data and databases (downloaded locally, not committed)
+data/raw/
+*.sqlite
+*.sqlite3
+*.db
+
+# Large or regenerable evaluation output
+eval/results/traces/
+
+# Gradio
+.gradio/
+flagged/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

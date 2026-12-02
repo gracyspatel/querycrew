@@ -1,0 +1,210 @@
+# QueryCrew — Design Spec
+
+This is the contract every piece of code follows: what the shared state holds, what each agent receives and returns, and how the graph routes and stops.
+Project-level choices live in `../DECISIONS.md`. This file defines *how* they are built.
+
+**Last updated:** 2026-12-02 · **Status labels:** ✅ decided · 🟡 proposed (needs Grace's OK) · ❓ open
+
+---
+
+## 1. Overview
+
+```mermaid
+flowchart LR
+    Q([Question]) --> P[Planner]
+    P --> W[SQL Writer]
+    W --> X[Executor]
+    X -- error, attempts left --> W
+    X -- ok --> R[Reviewer]
+    R -- reject, attempts left --> W
+    R -- approve --> E[Explainer]
+    X -- error, no attempts left --> E
+    R -- reject, no attempts left --> E
+    E --> END([Final answer])
+```
+
+- **LLM agents:** Planner, SQL Writer, Reviewer, Explainer. All use the same Claude model (DECISIONS D3/D4).
+- **Tool:** the Executor is plain Python and contains no AI.
+- **Communication:** agents never call each other. They read and write one shared state, and the graph decides who runs next.
+
+---
+
+## 2. Shared state ✅ (field list) / 🟡 (exact types)
+
+One typed object per run, defined in `src/querycrew/state.py`. Each node returns **only the fields it changes**.
+
+| Field | Type (🟡) | Written by | Read by | Meaning |
+|---|---|---|---|---|
+| `run_id` | str | start | all (logging) | Unique ID for this run/trace |
+| `setup` | `"A" \| "B" \| "C"` | start | graph | Which experimental setup is running |
+| `question` | str | start | Planner, Writer, Reviewer, Explainer | User's question, unchanged |
+| `db_id` | str | start | Executor | Which BIRD database |
+| `schema_text` | str | start | Planner, Writer, Reviewer | Schema shown to the LLM (§5) |
+| `hint` | str \| None | start | Planner, Writer, Reviewer | BIRD "evidence" hint, if used (❓ §9) |
+| `plan` | Plan \| None | Planner | Writer, Reviewer | Structured plan (§3.1) |
+| `assumptions` | list[str] | Planner | Explainer | Interpretations the Planner chose |
+| `sql` | str \| None | Writer | Executor, Reviewer | Current SQL attempt |
+| `exec_result` | ExecResult \| None | Executor | Reviewer, Explainer, scorer | Result of current SQL (§4) |
+| `exec_error` | str \| None | Executor | Writer, routing | Database error message, if any |
+| `verdict` | `"approve" \| "reject"` \| None | Reviewer | routing | Reviewer decision |
+| `review_feedback` | str \| None | Reviewer | Writer | What to fix, if rejected |
+| `attempt` | int | Writer | routing | SQL attempts so far (starts at 0) |
+| `max_attempts` | int | start (config) | routing | Retry limit (DECISIONS D11: 3) |
+| `history` | list[Attempt] | Writer, Executor, Reviewer | Writer, trace | Every attempt: SQL, error or result summary, verdict, feedback |
+| `final_answer` | str \| None | Explainer | UI, trace | Plain-English answer |
+| `status` | `"running" \| "answered" \| "gave_up" \| "failed"` | graph / Explainer | UI, scorer | How the run ended |
+| `llm_calls` | list[CallLog] | `llm.py` | eval | Per call: role, model, input/output tokens, cost, latency |
+
+**Rules**
+- `question`, `db_id`, `schema_text`, `hint` and `max_attempts` are **read-only after start**.
+- `history` is **append-only**. The SQL Writer always sees previous attempts, so it does not repeat a rejected query.
+- The full state is saved to a JSON trace after the run (§8).
+
+---
+
+## 3. Agent contracts
+
+Every LLM agent:
+- receives **only** the state fields listed for it;
+- returns a **structured output** that code validates;
+- has its prompt in its own file, `src/querycrew/prompts/<role>.md`.
+
+**Invalid output (🟡):** re-ask once with the validation error. If it fails again, set `status = "failed"` and stop.
+
+### 3.1 Planner (Setup C only)
+- **Purpose:** turn the question into a precise, checkable plan. Writes **no SQL**.
+- **Inputs:** `question`, `schema_text`, `hint`.
+- **Output (`Plan`):**
+  - `interpretation`: the question restated precisely, e.g. "last month" → exact dates
+  - `tables`: list of tables needed
+  - `steps`: ordered list of operations, e.g. filter → join → group → sort → limit
+  - `assumptions`: list of choices made where the question was ambiguous
+- **Rules:**
+  - Use only tables and columns that exist in `schema_text`.
+  - Record every ambiguity resolution as an assumption.
+
+### 3.2 SQL Writer (Setups A, B, C)
+- **Purpose:** produce one SQLite query that answers the question.
+- **Inputs:** `question`, `schema_text`, `hint`, `plan` (C only), `history` (B, C), `exec_error` / `review_feedback` of the last attempt (B, C).
+- **Output:** `sql`, a single read-only statement (`SELECT` or `WITH … SELECT`).
+- **Side effects (in the node code, not the LLM):** increment `attempt`; append to `history`.
+- **Fairness rule ✅:** Setups A, B and C use the **same prompt template**. The plan, history and feedback sections are simply empty when not available.
+
+### 3.3 Reviewer (Setups B, C)
+- **Purpose:** decide whether the executed result truly answers the question. It **judges meaning, not syntax**.
+- **Inputs:** `question`, `schema_text`, `hint`, `plan` (C only), `sql`, `exec_result` (preview, §4).
+- **Output:**
+  - `verdict`: `"approve"` or `"reject"`
+  - `reason`: one or two sentences, always required
+  - `feedback`: specific fix instructions, required when rejecting
+- **Checks it should make:**
+  - filters and date ranges match the question/plan
+  - the aggregation is correct (count vs. sum vs. average)
+  - joins don't duplicate rows
+  - the result has the expected shape (e.g. "top 3" gives 3 rows)
+  - empty or suspicious results
+- **Rule:** the Reviewer **never writes SQL**. It describes the problem; the SQL Writer fixes it.
+
+### 3.4 Explainer (Setup C only)
+- **Purpose:** write the final answer for a non-technical reader.
+- **Inputs:** `question`, `assumptions`, `exec_result` (preview), `status`.
+- **Output:** `final_answer` (plain text).
+- **Rules:**
+  - Use only values that appear in `exec_result`. Never invent numbers.
+  - State the assumptions in plain words.
+  - If `status = "gave_up"`, say clearly that no reliable answer was found. Show the last attempt only if it is labeled as unverified.
+
+---
+
+## 4. Executor contract (tool, no AI) ✅ / 🟡 (limits)
+
+- **Opens** the database read-only: SQLite URI `file:<path>?mode=ro`.
+- **Defense in depth:** rejects anything that is not a single `SELECT`/`WITH` statement *before* running it, and returns an error instead.
+- **Timeout 🟡:** 10 seconds per query. On timeout it returns an error, never hangs.
+- **Returns `ExecResult`:**
+  - `columns`
+  - `rows` (full)
+  - `row_count`
+  - `preview`: the first 🟡 20 rows, formatted for the LLM
+  - `truncated`: true or false
+- **Full rows vs. preview:** the scorer uses the full `rows`, while the LLM agents only see `preview`. This keeps prompts small.
+- **Errors:** caught and returned as text in `exec_error`. The Executor never crashes the graph.
+
+---
+
+## 5. What the LLM sees about the database 🟡
+
+- **`schema_text`:** the `CREATE TABLE` statements for the database (table names, columns, types, keys). It is identical for every setup.
+- **No sample rows in v1.** Schema exploration is listed as a future goal.
+- **Long schemas:** if a schema is very long, prefer BIRD databases with smaller schemas (DECISIONS D6) rather than trimming schemas differently per setup.
+
+---
+
+## 6. Routing and stopping rules ✅
+
+Routing functions are pure, meaning they only look at the state, and each one is unit-tested.
+
+**After the Executor:**
+
+| Condition | Next |
+|---|---|
+| `exec_error` and `attempt < max_attempts` | SQL Writer |
+| `exec_error` and `attempt >= max_attempts` | stop with `status = "gave_up"` → Explainer (C) or END (A, B) |
+| no error, Setup A | END |
+| no error, Setup B or C | Reviewer |
+
+**After the Reviewer:**
+
+| Condition | Next |
+|---|---|
+| `verdict = approve` | `status = "answered"` → Explainer (C) or END (B) |
+| `verdict = reject` and `attempt < max_attempts` | SQL Writer (with feedback) |
+| `verdict = reject` and `attempt >= max_attempts` | `status = "gave_up"` → Explainer (C) or END (B) |
+
+**Hard failures**, such as a missing database file, the API still failing after its retries, or invalid output twice: set `status = "failed"` and go to END with a clear error message.
+
+**Counting attempts:**
+- Each SQL Writer call is one attempt.
+- Database errors and Reviewer rejections both use up attempts.
+- With `max_attempts = 3`, a question gets at most 3 SQL queries.
+
+---
+
+## 7. The three setups as graphs ✅
+
+| Setup | Graph | Retries? | Final output |
+|---|---|---|---|
+| A. Single agent | Writer → Executor → END | No (1 attempt) | The SQL and its result |
+| B. Smaller team | Writer → Executor → Reviewer, retry loop → END | Yes | The SQL and its result after approval or give-up |
+| C. Full crew | Planner → Writer → Executor → Reviewer, retry loop → Explainer → END | Yes | The SQL, its result and `final_answer` |
+
+- Setups are built by one function in `setups.py`. Nodes are shared, and only the wiring differs.
+- The LLM, prompts, `schema_text`, `hint` and config are identical across setups.
+
+**Which SQL gets scored (🟡):** the **last SQL that executed without error**. If no attempt executed, the question counts as incorrect. A Reviewer approval is *not* required for scoring. This lets the evaluation measure Reviewer mistakes separately.
+
+---
+
+## 8. Config, logging, traces 🟡
+
+**Config** (one file or environment variables; never hard-coded in node logic):
+
+| Setting | Proposed value |
+|---|---|
+| `MODEL` | from DECISIONS D4 |
+| `TEMPERATURE` | 0 (low randomness) |
+| `MAX_ATTEMPTS` | 3 |
+| `EXEC_TIMEOUT_S` | 10 |
+| `PREVIEW_ROWS` | 20 |
+| `MAX_OUTPUT_TOKENS` | per role, small |
+
+- **`llm.py`** is the single wrapper for Claude calls. It handles limited retries with backoff on API errors, and appends a `CallLog` (role, tokens, cost, latency) to `llm_calls`.
+- **Traces:** each run saves `eval/results/traces/<run_id>.json` with the full final state and the history.
+
+---
+
+## 9. Open questions ❓
+
+1. **BIRD hints ("evidence"):** give them to all setups or none? Including them is closer to how BIRD is usually reported; excluding them makes the task harder. The rule must be identical across setups.
+2. **Preview size:** is 20 rows enough for the Reviewer to judge results? Check on the practice set.
+3. **Planner output check:** should code validate that the plan's tables exist in the schema before the SQL Writer runs? This adds safety but also complexity.

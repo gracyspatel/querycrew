@@ -1,0 +1,192 @@
+# QueryCrew — Build Tasks
+
+Hand these to the coding agent **one task at a time**, in order. Don't start a task until the previous one's "Done when" checks pass and you understand what was built.
+Rules: `../CLAUDE.md` · Decisions: `../DECISIONS.md` · Contracts: `DESIGN.md` · Evaluation: `EVAL.md`
+
+**Last updated:** 2026-12-02 · Tick `[x]` as tasks finish.
+
+---
+
+## Schedule for this week 🟡 (proposed, aggressive)
+
+| Day | Stages |
+|---|---|
+| Wed Dec 2 | Stage 0, Stage 1 |
+| Thu Dec 3 | Stage 2 (needs budget decision D5 by Thursday) |
+| Fri Dec 4 | Stage 3 |
+| Sat Dec 5 | Stage 4, freeze, Stage 5 |
+| Sun Dec 6 | Stages 6, 7, 8 |
+
+If a day slips, cut from the end in this order: Explainer spot-check (EVAL §6.5) → Gradio polish → A-setup failure analysis. **Never cut the test-set rules.**
+
+---
+
+## How to hand a task to Claude Code
+
+Paste a prompt like this, swapping in the task ID:
+
+> Read CLAUDE.md, DECISIONS.md and docs/DESIGN.md. Do task **T2.2** from docs/TASKS.md and nothing else. First give me a short plan (files, what changes, why) and wait for my OK. After coding, explain what you built, why, and how I can verify it, and list any assumptions you made.
+
+After each task, ask yourself the **"Understand"** question under it. If you can't answer it, ask the agent to explain before moving on.
+
+---
+
+## Stage 0: Finalize decisions
+
+- [ ] **T0.1** Settle the budget (D5): USC credits, or a fallback option. Update `DECISIONS.md`.
+- [ ] **T0.2** Decide hints in or out (DESIGN §9 Q1, EVAL §2.3). Update all three docs.
+- [ ] **T0.3** Confirm or adjust the 🟡 proposals: scope cuts (D9), retry limit (D11), split sizes, scoring rules.
+
+**Done when:** no 🔴 items left in `DECISIONS.md`.
+**Understand:** Why do hints have to be the same for every setup?
+
+---
+
+## Stage 1: Project setup and data
+
+- [ ] **T1.1 Repo setup.**
+  - Create the virtual environment and install `requirements.txt`.
+  - Create `.env` from `.env.example`.
+  - Fill in the **Commands** section of `CLAUDE.md`.
+  - **Done when:** `pytest` runs (0 tests is fine) and `.env` is listed by `git status --ignored`, never as a tracked file.
+- [ ] **T1.2 Download BIRD Mini-Dev (SQLite).**
+  - Download it into `data/raw/`.
+  - Write a short `data/README.md` with the source link, license (CC BY-SA 4.0) and download steps.
+  - **Done when:** the 3 chosen database files open, and the questions file loads.
+- [ ] **T1.3 Inspect and verify the 🔍 items in EVAL.md.**
+  - Field names: is there a difficulty label and a question ID?
+  - Schema length of each chosen database.
+  - Difficulty mix of the subset.
+  - The scoring rule in BIRD's `evaluation_ex.py`.
+  - Record the findings in `EVAL.md`.
+  - **Done when:** every 🔍 item is resolved or explicitly noted.
+- [ ] **T1.4 Build the splits** (EVAL §3).
+  - Stratify by database and difficulty, use seed 42, aim for 30 practice / 100 test.
+  - Save to `data/splits/`.
+  - Record the checksum of `test.json`.
+  - **Done when:** the split files exist, the mix of database and difficulty is similar in both, and the checksum is recorded.
+- [ ] **T1.5 Gold SQL sanity check** (EVAL §4, step 2).
+  - Run all gold queries read-only, twice.
+  - Log any that error, time out or give different results, and exclude them.
+  - **Done when:** the exclusion log exists, and the agent has not printed or opened any test questions.
+
+**Understand:** Why do we split *before* writing any agent code, and why is the test set never looked at?
+
+---
+
+## Stage 2: Scoreboard and baseline (Setup A)
+
+- [ ] **T2.1 Config and `llm.py`.**
+  - Load settings from `.env`.
+  - One function to call Claude, with retries and backoff on API errors.
+  - Log every call (role, tokens, cost, latency).
+  - Include a fake LLM for tests.
+  - **Done when:** unit tests pass with the fake, and **one** real test call works and is logged.
+- [ ] **T2.2 Executor** (DESIGN §4).
+  - Read-only connection, single-SELECT check, timeout.
+  - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.
+  - **Done when:** tests show that a write statement (e.g. `DELETE`) is rejected, a bad query returns an error without crashing, and the timeout works.
+- [ ] **T2.3 Shared state** (DESIGN §2) **and the scorer** (EVAL §5).
+  - Define the typed state.
+  - The scorer compares a predicted result against the gold result.
+  - **Done when:** scorer tests cover row order, duplicate rows, column names, float rounding and NULLs.
+- [ ] **T2.4 SQL Writer.**
+  - Prompt file plus node, using the **shared template** (DESIGN §3.2).
+  - Structured output, validated.
+  - **Done when:** it works on 3 practice questions, run through the fake LLM and then the real one.
+- [ ] **T2.5 Setup A graph and eval runner.**
+  - Graph: Writer → Executor → END.
+  - `eval/run_eval.py` runs a setup on a split and writes per-question records (EVAL §5).
+  - **Done when:** a run on practice produces a results file and a summary.
+- [ ] **T2.6 Baseline run and real cost.**
+  - Run Setup A on all 30 practice questions.
+  - Replace the cost estimate in `DECISIONS.md` D4 with the measured cost per question.
+  - **Done when:** practice accuracy for Setup A is recorded and the cost estimate is updated.
+
+**Understand:** Why must the scorer exist before the crew? What would go wrong if we judged progress by reading a few answers by eye?
+
+---
+
+## Stage 3: Review loop (Setup B)
+
+- [ ] **T3.1 Reviewer.**
+  - Prompt plus node (DESIGN §3.3).
+  - Outputs a verdict, a reason, and feedback when rejecting.
+  - **Done when:** on a few practice examples it rejects an obviously wrong result and approves a correct one.
+- [ ] **T3.2 Routing functions** (DESIGN §6).
+  - After the Executor and after the Reviewer, with attempt counting and the give-up rule.
+  - **Done when:** unit tests cover every row of both routing tables, including the retry limit.
+- [ ] **T3.3 Setup B graph.**
+  - Writer → Executor → Reviewer, with the loop; the SQL Writer sees the history and feedback.
+  - **Done when:** a trace shows at least one real retry, and no run goes past 3 attempts.
+- [ ] **T3.4 Practice run for B.**
+  - Run Setup B on practice; compute the rescue, break and give-up rates and the Reviewer 2×2 table (EVAL §6.3–6.4).
+  - **Done when:** the numbers for A vs B on practice are recorded.
+
+**Understand:** What are rescue rate and break rate, and why do you need both?
+
+---
+
+## Stage 4: Full crew (Setup C) and freeze
+
+- [ ] **T4.1 Planner.**
+  - Prompt plus node (DESIGN §3.1); structured plan with assumptions.
+  - **Done when:** plans for 3 practice questions reference only real tables.
+- [ ] **T4.2 Explainer.**
+  - Prompt plus node (DESIGN §3.4); handles both `answered` and `gave_up`.
+  - **Done when:** the answers use only values from the result and state the assumptions.
+- [ ] **T4.3 Setup C graph** (DESIGN §7).
+  - **Done when:** a full run on practice completes, with traces saved.
+- [ ] **T4.4 Practice tuning.**
+  - Improve prompts using **practice only**.
+  - Keep a short log of what changed and why.
+  - **Done when:** you're satisfied, or the time box (🟡 3 hours) runs out.
+- [ ] **T4.5 Freeze.**
+  - Commit everything and tag `eval-freeze`.
+  - Estimate the final run's cost (EVAL §9).
+  - **Done when:** the tag exists and the cost estimate fits the budget.
+
+**Understand:** Why does the same SQL Writer prompt have to be used in A, B and C?
+
+---
+
+## Stage 5: Final comparison
+
+- [ ] **T5.1 Final test run.**
+  - Run A, B and C on `test` once, at the `eval-freeze` tag.
+  - **Done when:** 3 results files exist and the test checksum is unchanged.
+- [ ] **T5.2 Metrics and tables.**
+  - Compute all metrics and fill in Tables 1–3 (EVAL §7).
+  - **Done when:** the tables are complete and the paired counts are computed.
+
+**Understand:** With 100 questions and one run, how large a difference would you trust, and why?
+
+---
+
+## Stage 6: Failure analysis
+
+- [ ] **T6.1** Label every wrong test answer for B and C, plus a sample from A if time allows, using the EVAL §8 categories.
+- [ ] **T6.2** Pick 2–3 worked examples, e.g. "Reviewer caught a missing date filter" or "Reviewer wrongly rejected a correct query".
+
+**Done when:** a count per category per setup exists, and the examples are written up.
+
+---
+
+## Stage 7: Gradio demo
+
+- [ ] **T7.1** Gradio app.
+  - A question box and a database picker.
+  - Shows the final answer and a **"show my work"** panel: plan, each SQL attempt, Reviewer verdicts, retry count.
+  - **Done when:** it works on questions *outside* the test set (write a few new ones yourself) and handles a give-up gracefully.
+
+---
+
+## Stage 8: Write-up
+
+- [ ] **T8.1** Fill in README → Results.
+  - Tables 1–2, key findings, limitations (small test set, single run, one model, Mini-Dev subset).
+- [ ] **T8.2** Add a short "Design decisions" section: link to DECISIONS.md, plus 3–4 sentences on workflow vs. agent and why.
+- [ ] **T8.3** Update the project description (.tex) with the final stack and the real results.
+- [ ] **T8.4** Draft resume bullets **only from the real measured results**.
+
+**Done when:** someone else could read the README, rerun the evaluation, and understand the findings.

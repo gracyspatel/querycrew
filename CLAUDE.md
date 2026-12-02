@@ -1,0 +1,124 @@
+# CLAUDE.md — QueryCrew
+
+Instructions for the coding agent working in this repo. Read this file fully before every task.
+
+## Project in one paragraph
+
+QueryCrew answers plain-English questions about a database by using a crew of LLM agents:
+- **Planner:** plans what data is needed.
+- **SQL Writer:** writes the query.
+- **Executor:** plain code, no AI. Runs the query read-only.
+- **Reviewer:** checks that the result really answers the question; it can reject and send feedback back to the SQL Writer, with a retry limit.
+- **Explainer:** writes the final answer in plain English.
+
+It is a **workflow** (a fixed pipeline with one Reviewer retry loop), not an autonomous agent. The project also measures whether the crew helps, by comparing:
+- Setup A: a single LLM call
+- Setup B: Writer + Reviewer loop
+- Setup C: the full crew
+
+All three are run on BIRD benchmark questions that come with gold SQL.
+
+## Source of truth
+
+@DECISIONS.md
+
+- If a task conflicts with `DECISIONS.md`, stop and tell Grace. Never change a decision silently; propose the change instead.
+- Planned docs (read them when they exist): `docs/DESIGN.md` (state fields, agent inputs/outputs, routing), `docs/EVAL.md` (splits, metrics, comparison rules), `docs/TASKS.md` (stage-by-stage tasks).
+
+## Stack
+
+- Python 3.11+ (🟡 proposed), with a virtual environment.
+- LangGraph for orchestration.
+- Anthropic Claude API for every LLM role. The model name comes from config; the same model is used for all roles.
+- SQLite (BIRD databases), always opened read-only.
+- Gradio for the demo UI.
+- pytest for tests.
+
+## Repo layout (🟡 proposed — create folders only when a task needs them)
+
+```
+CLAUDE.md, DECISIONS.md, README.md, .env.example, .gitignore, requirements.txt
+docs/            DESIGN.md, EVAL.md, TASKS.md
+data/            raw BIRD files (gitignored), splits/practice.json, splits/test.json
+src/querycrew/
+  state.py       shared state definition
+  llm.py         the ONLY place that calls the Claude API
+  executor.py    read-only SQL execution
+  agents/        planner.py, sql_writer.py, reviewer.py, explainer.py
+  prompts/       one prompt file per role
+  graph.py       LangGraph wiring: nodes, edges, routing, stop rules
+  setups.py      builds Setup A, B, C
+eval/            run_eval.py, compare.py, results/
+app/             gradio_app.py
+tests/
+```
+
+## Hard rules (never break these)
+
+1. **Read-only database.** The Executor must open SQLite in read-only mode (URI `mode=ro`). Enforce this in code, not only in prompts or in this file.
+2. **No secrets in code.**
+   - Read `ANTHROPIC_API_KEY` from the environment (`.env`, loaded at startup).
+   - Never print, log or commit keys.
+   - Keep `.env` in `.gitignore`. Commit `.env.example` with placeholder names only.
+3. **Protect the test set.**
+   - Develop and tune prompts on `practice` only.
+   - Never open, sample or print `test` questions or gold SQL during development.
+   - Run on `test` only when Grace explicitly says "final run".
+   - Never edit gold SQL or the splits.
+4. **Control cost.**
+   - Unit tests never call the real API; use a fake LLM.
+   - Ask before any run that makes more than ~20 real LLM calls.
+   - Log tokens, cost and latency for every call.
+5. **Ask before:** adding a dependency, changing the folder layout, changing a decision, deleting files, or committing or pushing.
+6. **No Claude attribution in git.** Never add Claude (or any AI) as a co-author or contributor. No `Co-Authored-By: Claude ...` trailers in commit messages, and no "Generated with Claude Code" lines in PR descriptions. Grace is the only author.
+7. **Stay in scope.** Do only the current task from `docs/TASKS.md`. Items under "Goals for Future Implementation" are out of scope unless Grace asks.
+
+## How to work with Grace
+
+Grace is an MS CS (AI/ML) student. She must understand and be able to defend every line in interviews. Working code alone is not the goal.
+
+- **Before coding:** give a short plan: which files, what changes, and why. For anything non-trivial, wait for her OK.
+- **Work in small steps.** One stage or sub-task at a time. Don't start the next stage on your own.
+- **After coding, explain:**
+  - what changed and why
+  - how to run it, and how to check that it works
+  - key concepts explained intuition first, then the precise definition
+  - any new term defined in one line
+- **Label clearly:** what is a verified fact, what is an assumption, and what is your suggestion.
+- **If something is unclear or missing, ask.** Don't assume. If she says to proceed anyway, list every assumption you made.
+- **Push back** when a request has a flaw or a weak assumption. Explain the problem and the fix.
+- **Explain tradeoffs** for important design choices (what was chosen, what else was possible, why).
+
+## Coding conventions
+
+- Prefer simple, readable code over clever code. Small functions, type hints, short docstrings.
+- **Shared state:**
+  - One typed state object, defined in `state.py`.
+  - Nodes read from it and return only the fields they change.
+- **Routing:**
+  - Routing functions are separate, pure, and unit-tested. Examples: after the Executor, "error vs. result"; after the Reviewer, "approve / retry / give up".
+  - The retry limit comes from config, not a hard-coded number.
+- **Prompts:**
+  - Each prompt lives in its own file in `prompts/`, never inline.
+  - Agent outputs that code depends on (plan, verdict) are requested in a structured format and validated.
+- **All Claude calls go through `llm.py`.** It handles the model name, a low-randomness setting, limited retries with backoff on API errors, and logging of tokens, cost and latency.
+- **Executor:** has a query timeout, and returns errors as data (never crashes the graph).
+- **Traces:** save the full state history of every run as JSON, so any answer can be traced step by step.
+- **Errors:** handle them explicitly with clear messages. Never swallow exceptions silently.
+
+## Commands
+
+To be filled in during Stage 1. Use this format:
+- Install: `...`
+- Run tests: `...`
+- Run one question: `...`
+- Run evaluation on practice set: `...`
+- Launch demo: `...`
+
+## Definition of done (for any task)
+
+- [ ] Code runs, and the tests for it pass (no real API calls in tests).
+- [ ] Checked on a few practice questions, if the task involves the pipeline.
+- [ ] README or Commands updated if how to run things changed.
+- [ ] `DECISIONS.md` updated (with Grace's OK) if a decision changed.
+- [ ] A short explanation given to Grace: what changed, why, and how to verify it.
