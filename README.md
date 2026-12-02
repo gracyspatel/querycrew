@@ -61,14 +61,17 @@ Python · LangGraph · Anthropic Claude API · SQLite · Gradio · pytest
 
 ## Setup
 
-_Commands will be confirmed during Stage 1._ Planned:
+Requires Python 3.12. These steps use [uv](https://docs.astral.sh/uv/), which can also install Python 3.12 for you.
 
 ```bash
-git clone <repo-url> && cd querycrew
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+git clone https://github.com/gracyspatel/querycrew.git && cd querycrew
+uv venv --python 3.12 .venv && source .venv/bin/activate
+uv pip install -r requirements.lock.txt   # exact versions used for the results
 cp .env.example .env   # then add your own API key to .env (never commit it)
+pytest                 # run the tests
 ```
+
+Without uv: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.lock.txt`.
 
 ## Project docs
 

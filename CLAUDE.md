@@ -27,7 +27,7 @@ All three are run on BIRD benchmark questions that come with gold SQL.
 
 ## Stack
 
-- Python 3.11+ (🟡 proposed), with a virtual environment.
+- Python 3.12, in a virtual environment at `.venv/`, both managed with `uv` (installed in `~/.local/bin`).
 - LangGraph for orchestration.
 - LLM: a local model via Ollama for development, and Anthropic Claude (Haiku 5.5) for the pre-freeze check and the final run (DECISIONS D5). Provider and model come from config; within a run, the same model is used for all roles.
 - SQLite (BIRD databases), always opened read-only.
@@ -108,12 +108,15 @@ Grace is an MS CS (AI/ML) student. She must understand and be able to defend eve
 
 ## Commands
 
-To be filled in during Stage 1. Use this format:
-- Install: `...`
-- Run tests: `...`
-- Run one question: `...`
-- Run evaluation on practice set: `...`
-- Launch demo: `...`
+Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH).
+- Install (first time): `~/.local/bin/uv venv --python 3.12 .venv && ~/.local/bin/uv pip install --python .venv/bin/python -r requirements.txt`
+- Install exact pinned versions: `~/.local/bin/uv pip install --python .venv/bin/python -r requirements.lock.txt`
+- Re-pin after an approved dependency change: `~/.local/bin/uv pip freeze --python .venv/bin/python > requirements.lock.txt`
+- Activate the venv (in a terminal): `source .venv/bin/activate`
+- Run tests: `.venv/bin/pytest`
+- Run one question: TBD (Stage 2)
+- Run evaluation on practice set: TBD (Stage 2)
+- Launch demo: TBD (Stage 7)
 
 ## Definition of done (for any task)
 

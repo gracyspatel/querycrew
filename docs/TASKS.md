@@ -44,7 +44,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 1: Project setup and data
 
-- [ ] **T1.1 Repo setup.**
+- [x] **T1.1 Repo setup.**
   - Create the virtual environment and install `requirements.txt`.
   - Create `.env` from `.env.example`.
   - Fill in the **Commands** section of `CLAUDE.md`.
