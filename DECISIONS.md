@@ -3,7 +3,7 @@
 This file records every project-level decision: what was chosen, why, what else was considered, and what is still open.
 It is the source of truth for the coding agent. If code and this file disagree, this file wins until it is updated.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **Owner:** Grace Patel
 
 **Status labels**
@@ -20,7 +20,7 @@ It is the source of truth for the coding agent. If code and this file disagree, 
 | D1 | Architecture | Workflow (fixed pipeline) + one Reviewer retry loop | ✅ Decided |
 | D2 | Agent framework | LangGraph | ✅ Decided |
 | D3 | LLM provider | Anthropic Claude API for reported results; local model (Ollama) for development | ✅ Decided |
-| D4 | LLM model | Claude Haiku 5.5 for reported results | ✅ Decided (local dev model 🟡, Stage 1) |
+| D4 | LLM model | Claude Haiku 5.5 for reported results; `qwen2.5-coder:14b` (Ollama) for development | ✅ Decided |
 | D5 | Budget | Local model for development, Haiku for the pre-freeze check and final run; buy the $5 minimum | ✅ Decided |
 | D6 | Dataset | BIRD Mini-Dev subset: 3 databases, 30 practice / 100 test | ✅ Decided (🔍 verify in Stage 1) |
 | D7 | Database engine | SQLite, read-only connection | ✅ Decided (🔍 verify in Stage 1) |
@@ -80,7 +80,11 @@ Source: https://platform.claude.com/docs/en/about-claude/pricing
 
 **Choice:** Claude Haiku 5.5 (API model string `claude-haiku-5-5`) for all reported results. It's the cheapest current model, which matters with a near-zero budget.
 
-**Development model 🟡:** a local model run through Ollama, to be picked in Stage 1 after checking what runs well on Grace's Mac.
+**Development model ✅:** `qwen2.5-coder:14b` via Ollama (9.0 GB download), called from Python with the official `ollama` package.
+- **Why:** fits comfortably in 24 GB of shared memory. The alternatives were 15–19 GB, leaving little room for long schema prompts, and the larger one (`devstral-small-2:24b`) kept stalling during download. In a quick smoke test (3 toy SQL questions on a made-up database, not BIRD) it got 3/3 correct at about 1.2 s per question, running 100% on the GPU.
+- **Context window 🟡:** Ollama defaults to 4,096 tokens and **silently cuts off** longer prompts, so `llm.py` must set `num_ctx` explicitly. Proposed: 16,384 (uses ~11 GB; 32,768 uses ~15 GB and still fits). Revisit after T1.3 measures the schema lengths.
+- **Backup model (kept installed):** `devstral-small-2:24b` (Mistral, 15 GB). Same toy test at a 16K window: also 3/3 correct, but about 2× slower (2.1 s vs 1.1 s per question), and it uses 17 GB, so it doesn't fully fit on the GPU (91% GPU / 9% CPU). Use it only if Qwen struggles on real BIRD practice questions, and compare the two on a few of them.
+- **Considered:** `qwen3-coder:30b` and `qwen3.8:27b` (18–19 GB, too tight). Not used: `:cloud` models, which run on Ollama's servers instead of locally.
 
 **Rough cost estimate. These are assumptions, not measurements:**
 - ~400 questions (practice + test)
@@ -94,6 +98,8 @@ That gives roughly **$5–$15 in total**, including development.
 Since development now runs on a local model (D5), the Haiku spend is much smaller. By the same assumptions, one call costs about $0.0006, so:
 - the pre-freeze practice check (30 q × 3 setups) is about **$0.15–$1**;
 - the final test run (100 q × 3 setups) is about **$0.50**.
+
+These estimates assume Haiku's thinking is **off** (D10, Randomness). With thinking on, its reasoning tokens are billed as output and the cost would be higher.
 
 **Action:** Replace these estimates with the real Haiku cost per question, measured in the pre-freeze practice check (T4.4), before the final run.
 
@@ -191,8 +197,18 @@ Hints: see D13.
 - Secondary metrics: LLM calls and tokens per question, seconds per question, retry statistics, Reviewer errors (approved a wrong result / rejected a right one).
 - Result comparison: rows compared as a set (row order and duplicates ignored), column names ignored, floats rounded to 4 decimals, NULL equals NULL. 🔍 Check against BIRD's `evaluation_ex.py` in Stage 1.
 - Which SQL is scored: the last SQL that executed without error; none executed = incorrect.
-- Temperature 0 for all LLM calls.
+- Randomness settings (changed 2026-12-03, see "Randomness" below).
 - Executor limits: 10-second query timeout, 20-row preview for the LLM agents.
+
+**Randomness ✅ (changed 2026-12-03):**
+- **Was:** temperature 0 for all LLM calls.
+- **Problem (fact, from Anthropic's API reference, checked 2026-12-03):** Claude Haiku 5.5 rejects non-default `temperature` values with an error, and the current API version rejects `temperature`, `top_p` and `top_k` on every Claude model. So temperature 0 is impossible for the reported runs.
+- **Now:**
+  - **Local models (development):** temperature 0, so runs repeat exactly while debugging.
+  - **Claude Haiku 5.5 (pre-freeze check and final run):** default sampling (the only option), with **thinking turned off** and the **effort level fixed in config**. The same settings are used for every role and every setup.
+- **Why thinking off:** Haiku 5.5 thinks by default (effort `medium`), and thinking tokens are billed as output, which the cost estimate in D4 does not include. Turning it off keeps cost predictable and behaviour closer across runs. The API allows thinking off only at effort `high` or below.
+- **Consequence (limitation to report):** a single Haiku run is not fully repeatable, so the same question can get different SQL on a rerun. This adds noise to a one-run comparison. Do the optional second run (D9) if time and budget allow, and state this limitation in the README.
+- **To test in T4.4 (practice only):** whether thinking **on** at low effort improves accuracy, especially for the Reviewer, enough to justify the extra cost. If it is adopted, it must apply to every role and setup, and the cost estimate must be updated.
 
 ---
 
@@ -231,7 +247,7 @@ Hints: see D13.
 | Item | Owner | Needed by |
 |------|-------|-----------|
 | Buy the $5 Anthropic credit (D5) | Grace | Before T2.1's real test call |
-| Pick the local development model and the Ollama client package (D4, D5) | Grace | Stage 1 |
+| Confirm the local model's context window (`num_ctx`) after measuring schema lengths (D4) | Stage 1 | T1.3 |
 | Verify the 3 databases' schema length and difficulty mix (D6) | Stage 1 | Stage 1 |
 | Verify SQLite file format (D7) and scoring rule vs. `evaluation_ex.py` (D10) | Stage 1 | Stage 1 |
 
@@ -241,6 +257,8 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | D10 changed: "temperature 0 for all calls" replaced. Haiku 5.5 rejects temperature settings, so local models use temperature 0, and Haiku uses default sampling with thinking off and a fixed effort level. Non-repeatability of a single Haiku run added as a limitation. D4 cost estimate now notes it assumes thinking off. |
+| 2026-12-03 | D4: local development model set to `qwen2.5-coder:14b` via the `ollama` Python package; `devstral-small-2:24b` kept as a backup; `num_ctx` 16,384 proposed. |
 | 2026-12-02 | Stage 0 done. D5 decided: local model (Ollama) for development, Haiku 5.5 for the pre-freeze check and final run, $5 minimum credit. D3 and D4 updated to match. D13 added: hints included for all setups. D6, D7, D9, D10 and D11 proposals accepted. |
 | 2026-12-02 | D6 refined (🟡): BIRD Mini-Dev, 3 databases, 30 practice / 100 test. |
 | 2026-12-02 | Initial decisions recorded: LangGraph, Claude API, BIRD subset, Gradio, deadline this week. CrewAI comparison dropped. Budget conflict found (Claude API has no free tier); blocked pending USC credits. |

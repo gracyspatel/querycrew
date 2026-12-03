@@ -2,6 +2,7 @@
 # After the first successful install, pin exact versions with:  pip freeze > requirements.lock.txt
 
 anthropic        # Claude API client (used only in src/querycrew/llm.py)
+ollama           # local model client for development (used only in src/querycrew/llm.py; DECISIONS D5)
 langgraph        # orchestration: state, nodes, edges, routing
 pydantic         # typed, validated agent outputs (plan, verdict)
 python-dotenv    # load .env at startup

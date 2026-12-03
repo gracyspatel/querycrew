@@ -49,7 +49,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Create `.env` from `.env.example`.
   - Fill in the **Commands** section of `CLAUDE.md`.
   - **Done when:** `pytest` runs (0 tests is fine) and `.env` is listed by `git status --ignored`, never as a tracked file.
-- [ ] **T1.1b Local model setup** (DECISIONS D5).
+- [x] **T1.1b Local model setup** (DECISIONS D5).
   - Install Ollama, and pick a local model that runs well on this Mac and can write SQL.
   - Pick the Python package for talking to Ollama (new dependency: ask first).
   - Record both choices in `DECISIONS.md` D4.
