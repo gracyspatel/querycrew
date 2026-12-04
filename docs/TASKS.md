@@ -3,7 +3,7 @@
 Hand these to the coding agent **one task at a time**, in order. Don't start a task until the previous one's "Done when" checks pass and you understand what was built.
 Rules: `../CLAUDE.md` · Decisions: `../DECISIONS.md` · Contracts: `DESIGN.md` · Evaluation: `EVAL.md`
 
-**Last updated:** 2026-12-02 · Tick `[x]` as tasks finish.
+**Last updated:** 2026-12-03 · Tick `[x]` as tasks finish.
 
 ---
 
@@ -54,7 +54,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Pick the Python package for talking to Ollama (new dependency: ask first).
   - Record both choices in `DECISIONS.md` D4.
   - **Done when:** one prompt sent from Python gets an answer from the local model.
-- [ ] **T1.2 Download BIRD Mini-Dev (SQLite).**
+- [x] **T1.2 Download BIRD Mini-Dev (SQLite).**
   - Download it into `data/raw/`.
   - Write a short `data/README.md` with the source link, license (CC BY-SA 4.0) and download steps.
   - **Done when:** the 3 chosen database files open, and the questions file loads.
