@@ -31,7 +31,7 @@
       "error_type": null,
       "row_count": 5,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.004
     },
     {
       "question_id": 3,
@@ -91,7 +91,7 @@
       "error_type": null,
       "row_count": 2,
       "empty_result": false,
-      "max_seconds": 0.007
+      "max_seconds": 0.006
     },
     {
       "question_id": 9,
@@ -121,7 +121,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.004
     },
     {
       "question_id": 12,
@@ -131,7 +131,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.005
     },
     {
       "question_id": 14,
@@ -141,7 +141,7 @@
       "error_type": null,
       "row_count": 2,
       "empty_result": false,
-      "max_seconds": 0.005
+      "max_seconds": 0.004
     },
     {
       "question_id": 15,
@@ -171,7 +171,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.001
+      "max_seconds": 0.0
     },
     {
       "question_id": 18,
@@ -181,7 +181,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.004
+      "max_seconds": 0.002
     },
     {
       "question_id": 19,
@@ -191,7 +191,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.003
+      "max_seconds": 0.002
     },
     {
       "question_id": 20,
@@ -201,7 +201,7 @@
       "error_type": null,
       "row_count": 50,
       "empty_result": false,
-      "max_seconds": 0.013
+      "max_seconds": 0.009
     },
     {
       "question_id": 21,
@@ -211,7 +211,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.004
+      "max_seconds": 0.003
     },
     {
       "question_id": 22,
@@ -231,7 +231,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.005
+      "max_seconds": 0.004
     },
     {
       "question_id": 24,
@@ -241,7 +241,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.005
     },
     {
       "question_id": 25,
@@ -251,7 +251,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.003
+      "max_seconds": 0.005
     },
     {
       "question_id": 26,
@@ -371,7 +371,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.005
     },
     {
       "question_id": 38,
@@ -381,7 +381,7 @@
       "error_type": null,
       "row_count": 5,
       "empty_result": false,
-      "max_seconds": 0.007
+      "max_seconds": 0.005
     },
     {
       "question_id": 39,
@@ -401,7 +401,7 @@
       "error_type": null,
       "row_count": 3,
       "empty_result": false,
-      "max_seconds": 7.522
+      "max_seconds": 7.619
     },
     {
       "question_id": 41,
@@ -411,7 +411,7 @@
       "error_type": null,
       "row_count": 121,
       "empty_result": false,
-      "max_seconds": 0.006
+      "max_seconds": 0.007
     },
     {
       "question_id": 42,
@@ -521,7 +521,7 @@
       "error_type": null,
       "row_count": 3,
       "empty_result": false,
-      "max_seconds": 0.001
+      "max_seconds": 0.0
     },
     {
       "question_id": 300,
@@ -841,7 +841,7 @@
       "error_type": null,
       "row_count": 201,
       "empty_result": false,
-      "max_seconds": 0.067
+      "max_seconds": 0.064
     },
     {
       "question_id": 334,
@@ -851,7 +851,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.001
+      "max_seconds": 0.0
     },
     {
       "question_id": 335,
@@ -1011,7 +1011,7 @@
       "error_type": null,
       "row_count": 1,
       "empty_result": false,
-      "max_seconds": 0.216
+      "max_seconds": 0.215
     },
     {
       "question_id": 352,
