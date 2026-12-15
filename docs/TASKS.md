@@ -58,7 +58,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Download it into `data/raw/`.
   - Write a short `data/README.md` with the source link, license (CC BY-SA 4.0) and download steps.
   - **Done when:** the 3 chosen database files open, and the questions file loads.
-- [ ] **T1.3 Inspect and verify the 🔍 items in EVAL.md.**
+- [x] **T1.3 Inspect and verify the 🔍 items in EVAL.md.**
   - Field names: is there a difficulty label and a question ID?
   - Schema length of each chosen database.
   - Difficulty mix of the subset.
@@ -95,7 +95,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [ ] **T2.3 Shared state** (DESIGN §2) **and the scorer** (EVAL §5).
   - Define the typed state.
   - The scorer compares a predicted result against the gold result.
-  - **Done when:** scorer tests cover row order, duplicate rows, column names, float rounding and NULLs.
+  - **Done when:** scorer tests cover row order, duplicate rows, column names, exact float comparison (plus the near-miss flag) and NULLs.
 - [ ] **T2.4 SQL Writer.**
   - Prompt file plus node, using the **shared template** (DESIGN §3.2).
   - Structured output, validated.

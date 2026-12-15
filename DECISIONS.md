@@ -22,8 +22,8 @@ It is the source of truth for the coding agent. If code and this file disagree, 
 | D3 | LLM provider | Anthropic Claude API for reported results; local model (Ollama) for development | ✅ Decided |
 | D4 | LLM model | Claude Haiku 5.5 for reported results; `qwen2.5-coder:14b` (Ollama) for development | ✅ Decided |
 | D5 | Budget | Local model for development, Haiku for the pre-freeze check and final run; buy the $5 minimum | ✅ Decided |
-| D6 | Dataset | BIRD Mini-Dev subset: 3 databases, 30 practice / 100 test | ✅ Decided (🔍 verify in Stage 1) |
-| D7 | Database engine | SQLite, read-only connection | ✅ Decided (🔍 verify in Stage 1) |
+| D6 | Dataset | BIRD Mini-Dev (2026) subset: 3 databases (136 questions), 30 practice / 100 test | ✅ Decided (verified T1.3) |
+| D7 | Database engine | SQLite, read-only connection | ✅ Decided (verified T1.3) |
 | D8 | User interface | Gradio | ✅ Decided |
 | D9 | Deadline | This week (by Sunday, 2026-12-06), with scope cuts | ✅ Decided |
 | D10 | Evaluation design | Setups A / B / C, execution accuracy | ✅ Decided |
@@ -82,7 +82,8 @@ Source: https://platform.claude.com/docs/en/about-claude/pricing
 
 **Development model ✅:** `qwen2.5-coder:14b` via Ollama (9.0 GB download), called from Python with the official `ollama` package.
 - **Why:** fits comfortably in 24 GB of shared memory. The alternatives were 15–19 GB, leaving little room for long schema prompts, and the larger one (`devstral-small-2:24b`) kept stalling during download. In a quick smoke test (3 toy SQL questions on a made-up database, not BIRD) it got 3/3 correct at about 1.2 s per question, running 100% on the GPU.
-- **Context window 🟡:** Ollama defaults to 4,096 tokens and **silently cuts off** longer prompts, so `llm.py` must set `num_ctx` explicitly. Proposed: 16,384 (uses ~11 GB; 32,768 uses ~15 GB and still fits). Revisit after T1.3 measures the schema lengths.
+- **Context window ✅ (confirmed 2026-12-03, T1.3):** Ollama defaults to 4,096 tokens and **silently cuts off** longer prompts, so `llm.py` must set `num_ctx` explicitly: **16,384** (uses ~11 GB; 32,768 uses ~15 GB and still fits).
+  - *Why it's enough:* the largest schema among our 3 databases is ~2,200 tokens even in BIRD's richer format (~3,800 for the largest of all 11). With the plan, three attempts and result previews, prompts should stay under ~8K, so 16K leaves headroom. This is an estimate; `llm.py` logs the real token counts, so check them in T2.6.
 - **Backup model (kept installed):** `devstral-small-2:24b` (Mistral, 15 GB). Same toy test at a 16K window: also 3/3 correct, but about 2× slower (2.1 s vs 1.1 s per question), and it uses 17 GB, so it doesn't fully fit on the GPU (91% GPU / 9% CPU). Use it only if Qwen struggles on real BIRD practice questions, and compare the two on a few of them.
 - **Considered:** `qwen3-coder:30b` and `qwen3.8:27b` (18–19 GB, too tight). Not used: `:cloud` models, which run on Ollama's servers instead of locally.
 
@@ -135,14 +136,15 @@ If USC credits arrive, they reduce the out-of-pocket cost but don't change this 
 
 **Subset (for the one-week deadline):**
 - **Source:** BIRD **Mini-Dev** (SQLite version): 500 curated examples over 11 databases. See `docs/EVAL.md` §2.
-- **Databases:** `student_club`, `superhero`, `california_schools` (130 questions in total), to keep schemas manageable.
+- **Version:** the 2026 update (questions from Hugging Face). It is essentially a new, much harder question set than the 2024/2025 releases: 92% of questions are labelled "challenging". Details: `docs/EVAL.md` §2.1.
+- **Databases:** `student_club` (37), `superhero` (50), `california_schools` (49): **136 questions** in total. Schemas are short (~550–980 tokens as plain `CREATE TABLE`).
 - **Practice set:** ~30 questions, used for prompt tuning and debugging.
 - **Test set:** ~100 questions, used once for the final comparison.
-- Keep BIRD's difficulty labels, so results can be reported by difficulty.
+- **Results are reported by database, not by difficulty (changed 2026-12-03):** our subset has only 2 simple and 11 moderate questions, too few for a per-difficulty score to mean anything.
 
 **Split rule:** stratified by database and difficulty, random seed 42.
 
-**To verify when downloading (Stage 1):** the file format of BIRD's databases, its license terms, and each schema's length. If a schema is too long or the difficulty mix is very lopsided, swap the database and record the swap here.
+**Verified in T1.3 (2026-12-03):** SQLite files, CC BY-SA 4.0, all schemas short. The difficulty mix is lopsided, but it is the same in every Mini-Dev database, so no swap was made.
 
 Hints: see D13.
 
@@ -195,7 +197,7 @@ Hints: see D13.
 
 **Details (accepted):**
 - Secondary metrics: LLM calls and tokens per question, seconds per question, retry statistics, Reviewer errors (approved a wrong result / rejected a right one).
-- Result comparison: rows compared as a set (row order and duplicates ignored), column names ignored, floats rounded to 4 decimals, NULL equals NULL. 🔍 Check against BIRD's `evaluation_ex.py` in Stage 1.
+- Result comparison (changed 2026-12-03): **BIRD's strict EX rule**, matching `evaluation_ex.py`: rows compared as a set (row order and duplicates ignored), column names ignored, values compared exactly (**no float rounding**), NULL equals NULL. *Why:* our numbers then mean the same as BIRD's published ones, and the 2026 dataset card asks for strict EX. A "float near-miss" (would match if rounded to 4 decimals) is logged as a diagnostic only, never as a score.
 - Which SQL is scored: the last SQL that executed without error; none executed = incorrect.
 - Randomness settings (changed 2026-12-03, see "Randomness" below).
 - Executor limits: 10-second query timeout, 20-row preview for the LLM agents.
@@ -247,9 +249,6 @@ Hints: see D13.
 | Item | Owner | Needed by |
 |------|-------|-----------|
 | Buy the $5 Anthropic credit (D5) | Grace | Before T2.1's real test call |
-| Confirm the local model's context window (`num_ctx`) after measuring schema lengths (D4) | Stage 1 | T1.3 |
-| Verify the 3 databases' schema length and difficulty mix (D6) | Stage 1 | Stage 1 |
-| Verify SQLite file format (D7) and scoring rule vs. `evaluation_ex.py` (D10) | Stage 1 | Stage 1 |
 
 ---
 
@@ -257,6 +256,7 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | T1.3 findings. D6: the 2026 Mini-Dev release is used; the 3 databases are kept (136 questions); results are reported by database instead of by difficulty, since 92% of questions are "challenging". D10: the scoring rule now matches BIRD's strict EX (no float rounding; float near-misses logged as a diagnostic). D4: `num_ctx` 16,384 confirmed. D7 verified. |
 | 2026-12-03 | D10 changed: "temperature 0 for all calls" replaced. Haiku 5.5 rejects temperature settings, so local models use temperature 0, and Haiku uses default sampling with thinking off and a fixed effort level. Non-repeatability of a single Haiku run added as a limitation. D4 cost estimate now notes it assumes thinking off. |
 | 2026-12-03 | D4: local development model set to `qwen2.5-coder:14b` via the `ollama` Python package; `devstral-small-2:24b` kept as a backup; `num_ctx` 16,384 proposed. |
 | 2026-12-02 | Stage 0 done. D5 decided: local model (Ollama) for development, Haiku 5.5 for the pre-freeze check and final run, $5 minimum credit. D3 and D4 updated to match. D13 added: hints included for all setups. D6, D7, D9, D10 and D11 proposals accepted. |

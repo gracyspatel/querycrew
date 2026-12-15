@@ -3,7 +3,7 @@
 How we measure whether the crew helps: which data is used, how it's split, how answers are scored, which metrics are reported, and the exact order of the evaluation steps.
 Project choices are in `../DECISIONS.md`. Graph and state details are in `DESIGN.md`.
 
-**Last updated:** 2026-12-02 · **Status labels:** ✅ decided · 🟡 proposed (needs Grace's OK) · 🔍 verify when downloading
+**Last updated:** 2026-12-03 · **Status labels:** ✅ decided · 🟡 proposed (needs Grace's OK) · 🔍 verify when downloading
 
 ---
 
@@ -17,11 +17,14 @@ A result of "no meaningful improvement" is a valid finding if it is measured car
 
 ## 2. Data
 
-### 2.1 Source 🟡
-**BIRD Mini-Dev, SQLite version.** Facts from the BIRD site and the `bird-bench/mini_dev` README, checked 2026-12-02:
-- 500 question/SQL pairs over 11 databases.
-- Difficulty mix: Simple 30%, Moderate 50%, Challenging 20%.
-- Each example has `db_id`, `question`, `evidence` (a hint) and gold `SQL`.
+### 2.1 Source ✅
+**BIRD Mini-Dev, SQLite version, 2026 update** (released 2026-10-28). Verified on download, 2026-12-03 (T1.3):
+- 500 question/SQL pairs over 11 databases. `question_id` runs 0–499.
+- Fields per example: `question_id`, `db_id`, `question`, `evidence` (a hint, sometimes empty), gold `SQL`, `difficulty`.
+- **Difficulty mix (all 500):** simple 8, moderate 32, challenging 460 (92%).
+  - The GitHub README still says 30 / 50 / 20%. That describes the **older** release.
+  - Comparing the 2025 archive with the 2026 file (question text only): just **13 of 500** questions kept the same wording, and those kept their old labels. So the 2026 release is essentially a **new, much harder question set**, not a relabelling.
+- **File layout and download steps:** `data/README.md`. Questions come from Hugging Face (SHA-256 checked against the official manifest); the databases come from BIRD's `minidev.zip`.
 - License: CC BY-SA 4.0. Credit BIRD in the README.
 - Links:
   - Data on Hugging Face: https://huggingface.co/datasets/birdsql/bird_mini_dev
@@ -29,40 +32,40 @@ A result of "no meaningful improvement" is a valid finding if it is measured car
 
 **Why Mini-Dev instead of the full dev set:** it's small, curated, has corrected annotations, and ships in SQLite. That suits the one-week deadline.
 
-🔍 **Verify on download:**
-- Is there a per-example difficulty field and a question ID? The README lists only `db_id`, `question`, `evidence` and `SQL`.
-- What is the exact file layout of the SQLite databases?
-- How long is each schema?
+**Reference point (not directly comparable):** BIRD's own fixed-prompt baseline scores Claude Haiku 5.5 at **59.6% EX** on the SQLite version (Hugging Face dataset card). That covers all 500 questions and 11 databases, uses BIRD's prompt (schema with column descriptions and example values), and does no review or retry. It's a sanity check for our Setup A, not a target.
 
-### 2.2 Subset 🟡
-Use **3 databases**, all questions from each (counts from the Mini-Dev README):
+### 2.2 Subset ✅
+Use **3 databases**, all questions from each (counted from the 2026 file, 2026-12-03):
 
-| Database | Questions | Why |
-|---|---|---|
-| `student_club` | 48 | Relatable demo domain (club events, budgets, members) |
-| `superhero` | 52 | Clear, intuitive schema |
-| `california_schools` | 30 | Different domain; adds variety |
-| **Total** | **130** | |
+| Database | Questions | Simple / moderate / challenging | No hint | Tables / columns | Schema size (~tokens) | Why |
+|---|---|---|---|---|---|---|
+| `student_club` | 37 | 1 / 3 / 33 | 13 | 8 / 48 | ~550 | Relatable demo domain (club events, budgets, members) |
+| `superhero` | 50 | 0 / 3 / 47 | 20 | 10 / 31 | ~560 | Clear, intuitive schema |
+| `california_schools` | 49 | 1 / 5 / 43 | 9 | 3 / 89 | ~980 | Different domain; adds variety |
+| **Total** | **136** | **2 / 11 / 123** | **42** | | | |
 
-🔍 If any of these schemas is too long, or the difficulty mix is very lopsided, swap in another Mini-Dev database with a similar question count. Record the swap in `DECISIONS.md`.
+- **Schema size** is the plain `CREATE TABLE` text, at ~4 characters per token. BIRD's richer schema text (with column descriptions and example values) is ~1,650 / ~920 / ~2,170 tokens. The largest of all 11 databases is ~3,800. Every schema fits easily (see DECISIONS D4, `num_ctx`).
+- **Kept, not swapped:** the difficulty mix is lopsided, but every Mini-Dev database is about 90% "challenging", so swapping would not fix it.
+- **No hint:** 42 of 136 questions have empty `evidence`. They get no hint in any setup, the same way (D13).
 
 ### 2.3 Hints ✅
 Every setup (A, B and C) receives BIRD's `evidence` hint for each question, passed the same way through the shared prompt template (DECISIONS D13).
 
 ---
 
-## 3. Splits ✅ (rule) / 🟡 (sizes)
+## 3. Splits ✅
 
-| Split | Size 🟡 | Used for |
+| Split | Size | Used for |
 |---|---|---|
 | `practice` | 30 | Development, debugging, prompt tuning: as many runs as needed (within budget) |
 | `test` | 100 | **One** final run per setup, after everything is frozen |
 
 **How to split:**
-1. Stratify by database and by difficulty, so both splits have the same mix.
-2. Use a fixed random seed (🟡 `42`). Record it.
-3. Save to `data/splits/practice.json` and `data/splits/test.json`.
-4. Record a checksum of `test.json` in this file once created. If the checksum ever changes, the test set was touched.
+1. Stratify by database and by difficulty, so both splits have the same mix. With 123 of 136 questions "challenging", this mostly balances the databases.
+2. Use a fixed random seed (`42`). Record it.
+3. The 6 questions left over (136 − 130) are not used.
+4. Save to `data/splits/practice.json` and `data/splits/test.json`.
+5. Record a checksum of `test.json` in this file once created. If the checksum ever changes, the test set was touched.
 
 **Rules (also in CLAUDE.md):**
 - During development, nobody looks at test questions or gold SQL, including the coding agent.
@@ -88,23 +91,24 @@ If a bug is found after step 5, fix it, re-tag, and **re-run all three setups**.
 
 ---
 
-## 5. Scoring a single question 🟡
+## 5. Scoring a single question ✅
 
 **Which SQL is scored** (DESIGN §7): the last SQL that executed without error. If none executed, the question counts as **incorrect**.
 
-**Execution match:** run the predicted SQL and the gold SQL against the same database, then compare the results:
-- **Rows are compared as a set of tuples.** Row order and duplicate rows are ignored.
-  - *Exception:* none in v1. Questions like "top 3" are already limited by `LIMIT` in both queries. 🔍 Check that this rule matches BIRD's own `evaluation_ex.py` in the mini_dev repo, and note any difference.
+**Execution match:** run the predicted SQL and the gold SQL against the same database, then compare the results. This is **BIRD's strict EX rule**, matching `evaluation/evaluation_ex.py` in the mini_dev repo (checked 2026-12-03): `set(predicted_rows) == set(gold_rows)`. The 2026 dataset card asks for this "original strict EX metric".
+- **Rows are compared as a set of tuples.** Row order and duplicate rows are ignored. Questions like "top 3" are already limited by `LIMIT` in both queries.
 - **Column names are ignored.** Only values count. Column *order* within a row does matter.
-- **Numbers:** floats are rounded to 🟡 4 decimal places before comparing. Integers and text are compared exactly.
-- **NULL equals NULL** for comparison purposes.
-- **Ties:** the BIRD site notes that for `ORDER BY … LIMIT 1` questions with ties, both tie-aware and non-tie-aware queries are considered valid. 🟡 v1 accepts a prediction if it matches the gold result. Tie cases noticed during failure analysis are reviewed by hand and reported.
+- **Values are compared exactly, as SQLite returns them.** No float rounding: `0.3333` ≠ `0.33333333`, and `1` (integer) = `1.0` (float), as in Python.
+  - *Diagnostic only:* the scorer also flags a **float near-miss**, i.e. results that would match if floats were rounded to 4 decimal places. The count is reported, but it never changes a score.
+- **NULL equals NULL** (Python `None == None`), as in BIRD.
+- **Ties:** the BIRD site notes that for `ORDER BY … LIMIT 1` questions with ties, both tie-aware and non-tie-aware queries are considered valid. v1 accepts a prediction if it matches the gold result. Tie cases noticed during failure analysis are reviewed by hand and reported.
+- **Timeout difference from BIRD:** BIRD allows 30 seconds per query; our Executor allows 10 (DESIGN §4). Our databases are small (under 12 MB), and any gold query that times out is excluded in T1.5 and logged.
 
 Each question gets one record:
 
 ```
 question_id, db_id, difficulty, setup, correct (bool), status, attempts,
-final_sql, exec_error, reviewer_verdicts[], n_llm_calls, input_tokens,
+final_sql, exec_error, float_near_miss, reviewer_verdicts[], n_llm_calls, input_tokens,
 output_tokens, cost_usd, latency_s
 ```
 
@@ -115,7 +119,8 @@ The records are saved to `eval/results/<setup>_<split>_<timestamp>.jsonl`.
 ## 6. Metrics ✅ (list) / 🟡 (definitions)
 
 ### 6.1 Primary
-- **Execution accuracy (EX):** % of questions scored correct (§5). Reported overall and **by difficulty**.
+- **Execution accuracy (EX):** % of questions scored correct (§5). Reported overall and **by database** (~30–37 test questions each).
+  - Not reported by difficulty: the test set will hold only ~1 simple and ~8 moderate questions, where a single question swings the score by 10–100 points. The difficulty counts are listed as a note under Table 1 instead.
 
 ### 6.2 Cost and speed
 - LLM calls per question (mean)
@@ -150,11 +155,13 @@ Hand-check 🟡 15 random test answers. Do the numbers in `final_answer` appear 
 
 **Table 1: main results (test set)**
 
-| Setup | EX overall | EX simple | EX moderate | EX challenging | Calls/q | Cost/q | Total cost | Latency/q |
+| Setup | EX overall | EX student_club | EX superhero | EX california_schools | Calls/q | Cost/q | Total cost | Latency/q |
 |---|---|---|---|---|---|---|---|---|
 | A | | | | | | | | |
 | B | | | | | | | | |
 | C | | | | | | | | |
+
+*Note under Table 1:* the number of test questions per database and per difficulty, and the float near-miss count per setup (§5).
 
 **Table 2: paired comparison** 🟡 (counts on the same questions)
 
@@ -205,6 +212,6 @@ The output is a count per category per setup, plus 2–3 short worked examples t
 | Item | Status |
 |---|---|
 | Hints in or out (§2.3) | ✅ Included (D13) |
-| Confirm the 3 databases after checking schema length (§2.2) | 🔍 Stage 1 |
-| Confirm the scoring rule matches BIRD's `evaluation_ex.py` (§5) | 🔍 Stage 1 |
+| Confirm the 3 databases after checking schema length (§2.2) | ✅ Kept (T1.3) |
+| Confirm the scoring rule matches BIRD's `evaluation_ex.py` (§5) | ✅ Strict BIRD rule adopted (T1.3) |
 | Record the `test.json` checksum (§3) | After splitting |
