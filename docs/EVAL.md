@@ -3,7 +3,7 @@
 How we measure whether the crew helps: which data is used, how it's split, how answers are scored, which metrics are reported, and the exact order of the evaluation steps.
 Project choices are in `../DECISIONS.md`. Graph and state details are in `DESIGN.md`.
 
-**Last updated:** 2026-12-03 · **Status labels:** ✅ decided · 🟡 proposed (needs Grace's OK) · 🔍 verify when downloading
+**Last updated:** 2026-12-15 · **Status labels:** ✅ decided · 🟡 proposed (needs Grace's OK) · 🔍 verify when downloading
 
 ---
 
@@ -66,6 +66,31 @@ Every setup (A, B and C) receives BIRD's `evidence` hint for each question, pass
 3. The 6 questions left over (136 − 130) are not used.
 4. Save to `data/splits/practice.json` and `data/splits/test.json`.
 5. Record a checksum of `test.json` in this file once created. If the checksum ever changes, the test set was touched.
+
+**Built 2026-12-15 (T1.4)** with `eval/make_splits.py`, seed `42`:
+- **Method:** group questions by (database, difficulty). Practice slots (30) and unused slots (6) are allocated to each group in proportion to its size, using the largest-remainder method. Test gets the rest of each group. Within each group, questions are sorted by `question_id`, then shuffled with the seed.
+- Both files hold full records (`question_id`, `db_id`, `question`, `evidence`, `SQL`, `difficulty`), sorted by `question_id`. The script refuses to overwrite a different `test.json`.
+
+| Database | Difficulty | Practice | Test | Unused |
+|---|---|---|---|---|
+| `california_schools` | challenging | 10 | 31 | 2 |
+| `california_schools` | moderate | 1 | 4 | 0 |
+| `california_schools` | simple | 0 | 1 | 0 |
+| `student_club` | challenging | 7 | 24 | 2 |
+| `student_club` | moderate | 1 | 2 | 0 |
+| `student_club` | simple | 0 | 1 | 0 |
+| `superhero` | challenging | 10 | 35 | 2 |
+| `superhero` | moderate | 1 | 2 | 0 |
+| **Total** | | **30** | **100** | **6** |
+
+- Both simple questions fall in `test`, so `practice` has none. This is acceptable because results are reported by database (DECISIONS D6).
+
+| File | SHA-256 |
+|---|---|
+| `data/splits/test.json` | `d4f1922e8a3741cf486d8a3ac0e7d708fbc68ec122bf0fe5f586e6b9a71e109e` |
+| `data/splits/practice.json` | `48b0bffb992ebbc8e6e33bb5f0fe7853db2fe49d967a202e777b2e2d0c6527eb` |
+
+Check: `shasum -a 256 data/splits/test.json` must print the value above.
 
 **Rules (also in CLAUDE.md):**
 - During development, nobody looks at test questions or gold SQL, including the coding agent.

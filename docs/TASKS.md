@@ -3,7 +3,7 @@
 Hand these to the coding agent **one task at a time**, in order. Don't start a task until the previous one's "Done when" checks pass and you understand what was built.
 Rules: `../CLAUDE.md` · Decisions: `../DECISIONS.md` · Contracts: `DESIGN.md` · Evaluation: `EVAL.md`
 
-**Last updated:** 2026-12-03 · Tick `[x]` as tasks finish.
+**Last updated:** 2026-12-15 · Tick `[x]` as tasks finish.
 
 ---
 
@@ -65,7 +65,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - The scoring rule in BIRD's `evaluation_ex.py`.
   - Record the findings in `EVAL.md`.
   - **Done when:** every 🔍 item is resolved or explicitly noted.
-- [ ] **T1.4 Build the splits** (EVAL §3).
+- [x] **T1.4 Build the splits** (EVAL §3).
   - Stratify by database and difficulty, use seed 42, aim for 30 practice / 100 test.
   - Save to `data/splits/`.
   - Record the checksum of `test.json`.

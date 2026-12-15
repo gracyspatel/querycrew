@@ -114,6 +114,7 @@ Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH
 - Re-pin after an approved dependency change: `~/.local/bin/uv pip freeze --python .venv/bin/python > requirements.lock.txt`
 - Activate the venv (in a terminal): `source .venv/bin/activate`
 - Run tests: `.venv/bin/pytest`
+- Build the practice/test splits (already done; reruns are safe and must reproduce the checksums in `docs/EVAL.md` §3): `.venv/bin/python eval/make_splits.py`
 - Run one question: TBD (Stage 2)
 - Run evaluation on practice set: TBD (Stage 2)
 - Launch demo: TBD (Stage 7)

@@ -1,0 +1,802 @@
+[
+  {
+    "question_id": 1,
+    "db_id": "california_schools",
+    "question": "For locally funded schools whose K-12 minus ages-5-17 enrollment difference exceeds the average such difference among locally funded schools, list each school's directory-listed name and DOC type.",
+    "evidence": "",
+    "SQL": "SELECT s.School, s.DOCTYPE FROM frpm AS f JOIN schools AS s ON f.CDSCode = s.CDSCode WHERE s.FundingType = 'Locally funded' AND (f.\"Enrollment (K-12)\" - f.\"Enrollment (Ages 5-17)\") > ( SELECT AVG(f2.\"Enrollment (K-12)\" - f2.\"Enrollment (Ages 5-17)\") FROM frpm AS f2 JOIN schools AS s2 ON f2.CDSCode = s2.CDSCode WHERE s2.FundingType = 'Locally funded' ) ORDER BY s.CDSCode",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 2,
+    "db_id": "california_schools",
+    "question": "For the five schools with ownership code 66 and the largest K-12 free-or-reduced-price meal counts, give each school's K-12 eligible meal rate rounded to six decimal places.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(1.0 * f.\"FRPM Count (K-12)\" / NULLIF(f.\"Enrollment (K-12)\", 0), 6) FROM frpm AS f JOIN schools AS s ON s.CDSCode = f.CDSCode WHERE s.SOC = '66' AND f.\"FRPM Count (K-12)\" IS NOT NULL AND f.\"Enrollment (K-12)\" > 0 ORDER BY f.\"FRPM Count (K-12)\" DESC, s.CDSCode LIMIT 5",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 3,
+    "db_id": "california_schools",
+    "question": "What is the ratio of merged Unified School District schools in Orange County to merged Elementary School District schools?",
+    "evidence": "",
+    "SQL": "SELECT CAST(SUM(CASE WHEN DOC = 54 THEN 1 ELSE 0 END) AS REAL) / SUM(CASE WHEN DOC = 52 THEN 1 ELSE 0 END) FROM schools WHERE StatusType = 'Merged' AND County = 'Orange'",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 4,
+    "db_id": "california_schools",
+    "question": "What are the mailing street address and name of the school with the seventh-highest recorded average mathematics score?",
+    "evidence": "",
+    "SQL": "SELECT sc.MailStreet, sc.School FROM satscores AS sat JOIN schools AS sc ON sc.CDSCode = sat.cds WHERE sat.rtype = 'S' AND sat.AvgScrMath IS NOT NULL ORDER BY sat.AvgScrMath DESC, sat.cds LIMIT 1 OFFSET 6",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 5,
+    "db_id": "california_schools",
+    "question": "How many non-charter schools in Los Angeles County have a K-12 free-meal percentage below 0.18%?",
+    "evidence": "",
+    "SQL": "SELECT COUNT(T2.School) FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T2.County = 'Los Angeles' AND T2.Charter = 0 AND CAST(T1.`Free Meal Count (K-12)` AS REAL) * 100 / T1.`Enrollment (K-12)` < 0.18",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 6,
+    "db_id": "california_schools",
+    "question": "Which schools served a grade span of Kindergarten to 9th grade in the county of Los Angeles and what is its Percent (%) Eligible FRPM (Ages 5-17)?",
+    "evidence": "FRPM eligibility percentage is free-or-reduced-price meal recipients divided by same-age-band enrollment, times 100.",
+    "SQL": "SELECT T2.School, T1.`FRPM Count (Ages 5-17)` * 100 / T1.`Enrollment (Ages 5-17)` FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T2.County = 'Los Angeles' AND T2.GSserved = 'K-9'",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 7,
+    "db_id": "california_schools",
+    "question": "What is the Percent (%) Eligible Free (K-12) in the school administered by an administrator whose first name is Alusine. List the district code of the school.",
+    "evidence": "K-12 free-meal eligibility percentage is K-12 free-meal recipients divided by K-12 enrollment, times 100.",
+    "SQL": "SELECT T1.`Free Meal Count (K-12)` * 100 / T1.`Enrollment (K-12)`, T1.`District Code` FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T2.AdmFName1 = 'Alusine'",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 8,
+    "db_id": "california_schools",
+    "question": "List the distinct available administrator email addresses for public intermediate/middle schools in San Bernardino city and county, in a unified school district, opened during 2009 or 2010.",
+    "evidence": "",
+    "SQL": "WITH matched AS (SELECT AdmEmail1, AdmEmail2, AdmEmail3 FROM schools WHERE County = 'San Bernardino' AND City = 'San Bernardino' AND DOCType = 'Unified School District' AND SOCType = 'Intermediate/Middle Schools (Public)' AND OpenDate >= '2009-01-01' AND OpenDate < '2011-01-01') SELECT AdmEmail1 AS email FROM matched WHERE AdmEmail1 IS NOT NULL AND TRIM(AdmEmail1) <> '' UNION SELECT AdmEmail2 AS email FROM matched WHERE AdmEmail2 IS NOT NULL AND TRIM(AdmEmail2) <> '' UNION SELECT AdmEmail3 AS email FROM matched WHERE AdmEmail3 IS NOT NULL AND TRIM(AdmEmail3) <> '' ORDER BY email",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 11,
+    "db_id": "california_schools",
+    "question": "Following up on the SAT participation review: among the currently operating high schools in the district with NCES identification number 0613360 that had no SAT test takers, which one begins serving students at the earliest grade? Please give me each such school's name and grade span served. Note that a high school must actually enroll students through grade 12-offering grade 12 without enrollment doesn't count. A school with no SAT record counts as having zero SAT test takers and should be included; only exclude schools with a positive number of SAT test takers. Compare starting grades as school grades-preschool comes before kindergarten, which comes before grade 1-and use the lowest grade the school actually serves, not just what it offers. If several schools tie at the earliest grade, list them all alphabetically by school name.",
+    "evidence": "NCES identification number 0613360 is the school district identification number assigned by the National Center for Education Statistics.",
+    "SQL": "WITH cohort AS (SELECT s.School AS school_name, s.GSserved AS grade_span_served, CASE WHEN SUBSTR(s.GSserved,1,INSTR(s.GSserved||'-','-')-1) = 'P' THEN -1 WHEN SUBSTR(s.GSserved,1,INSTR(s.GSserved||'-','-')-1) = 'K' THEN 0 ELSE CAST(SUBSTR(s.GSserved,1,INSTR(s.GSserved||'-','-')-1) AS INTEGER) END AS start_rank FROM schools s LEFT JOIN satscores t ON s.CDSCode = t.cds WHERE s.NCESDist = '0613360' AND s.StatusType = 'Active' AND s.GSserved LIKE '%12' AND COALESCE(t.NumTstTakr,0) = 0) SELECT school_name, grade_span_served FROM cohort WHERE start_rank = (SELECT MIN(start_rank) FROM cohort) ORDER BY school_name",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 12,
+    "db_id": "california_schools",
+    "question": "I'm profiling schools run directly by the California State Board of Education. Which of those schools has the highest average SAT reading score? If several tie for the highest, give me all of them. For each school, I need its name and its full mailing street address - the complete address, not an abbreviated one. Only include schools the State Board runs directly, and the score must be the school's own result, not a district-wide figure.",
+    "evidence": "State Board of Education: the state authority that directly runs and oversees certain California schools.",
+    "SQL": "SELECT s.School, s.MailStreet FROM satscores AS t JOIN schools AS s ON t.cds = s.CDSCode WHERE s.DOCType = 'State Board of Education' AND t.sname IS NOT NULL AND t.AvgScrRead IS NOT NULL AND t.AvgScrRead = (SELECT MAX(t2.AvgScrRead) FROM satscores AS t2 JOIN schools AS s2 ON t2.cds = s2.CDSCode WHERE s2.DOCType = 'State Board of Education' AND t2.sname IS NOT NULL AND t2.AvgScrRead IS NOT NULL)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 14,
+    "db_id": "california_schools",
+    "question": "I'm reviewing NSLP Provision 2 schools. Can you give me the name and city of every high school (educational instruction level code HS) whose meal-program status is exactly Provision 2 and whose lowest grade served is above ninth grade? One row per school, ordered by school name. Note: only the status named Provision 2 counts-the breakfast and lunch variants are separate statuses and shouldn't be included.",
+    "evidence": "",
+    "SQL": "SELECT T2.School AS school, T2.City AS city FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T1.`NSLP Provision Status` = 'Provision 2' AND T2.EILCode = 'HS' AND CAST(T1.`Low Grade` AS INTEGER) > 9 ORDER BY T2.School",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 17,
+    "db_id": "california_schools",
+    "question": "I'm looking at SAT participation in Contra Costa County. How many schools in the county had more SAT test takers than the school with CDS code 7618040730051? That school is itself a Contra Costa County school, so I just want the count of schools strictly ahead of it by number of SAT test takers, based on the SAT results snapshot in the data. A single number is all I need.",
+    "evidence": "CDS code: the County-District-School identifier that the California Department of Education assigns to each school and district in the state.",
+    "SQL": "SELECT COUNT(*) AS school_count FROM satscores WHERE cname = 'Contra Costa' AND sname IS NOT NULL AND NumTstTakr > (SELECT NumTstTakr FROM satscores WHERE CAST(cds AS INTEGER) = 7618040730051)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 18,
+    "db_id": "california_schools",
+    "question": "I'm comparing schools in San Francisco. How many public schools with a San Francisco mailing city had an average total SAT score of at least 1500? Please count only schools whose district type is 'Unified School District', 'High School District', 'Elementary School District', or 'County Office of Education (COE)' - exclude any other district type. I just need the single count of qualifying schools.",
+    "evidence": "A school's total SAT score is the sum of its average reading, average math, and average writing scores; a school's mailing city is the city in its mailing address.",
+    "SQL": "SELECT COUNT(*) AS n FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode WHERE T2.MailCity = 'San Francisco' AND T2.DOCType IN ('Unified School District', 'High School District', 'Elementary School District', 'County Office of Education (COE)') AND (T1.AvgScrRead + T1.AvgScrMath + T1.AvgScrWrite) >= 1500",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 19,
+    "db_id": "california_schools",
+    "question": "What is the lowest grade level at which any school in our district begins serving students? If several schools tie at the lowest grade, just report that single grade level for the whole district. Our district is NCES district ID 0632640.",
+    "evidence": "'P' stands for preschool.",
+    "SQL": "SELECT T1.`Low Grade` AS lowest_grade FROM frpm AS T1 INNER JOIN schools AS T2 ON T1.CDSCode = T2.CDSCode WHERE T2.NCESDist = '0632640' ORDER BY (T1.`Low Grade` = 'P') DESC, (T1.`Low Grade` = 'K') DESC, CAST(T1.`Low Grade` AS INTEGER), T1.`Low Grade` LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 20,
+    "db_id": "california_schools",
+    "question": "I'm reviewing administrator coverage across Amador and Madera counties, and I want to see which administrator first names actually cover the most schools. For the two administrator first names whose holders run the most schools across the two counties (ranking names by the number of schools their holders run, with the alphabetically earlier name ranking higher if two names run equally many schools), please give me one row per public school district in those two counties and per those two first names, showing the district name, the first name, and the number of schools in that district run by an administrator with that first name - including every public school district, even ones where that's zero. Every administrator listed for a school counts, not just the first-listed one. A public school district means a unified school district, an elementary school district, a high school district, or a county office of education, and only Amador and Madera counties are in scope.",
+    "evidence": "",
+    "SQL": "WITH scope AS ( SELECT CDSCode, District, AdmFName1 AS fn FROM schools WHERE County IN ('Amador','Madera') AND DOCType IN ('Unified School District','Elementary School District','High School District','County Office of Education (COE)') AND AdmFName1 IS NOT NULL UNION SELECT CDSCode, District, AdmFName2 FROM schools WHERE County IN ('Amador','Madera') AND DOCType IN ('Unified School District','Elementary School District','High School District','County Office of Education (COE)') AND AdmFName2 IS NOT NULL UNION SELECT CDSCode, District, AdmFName3 FROM schools WHERE County IN ('Amador','Madera') AND DOCType IN ('Unified School District','Elementary School District','High School District','County Office of Education (COE)') AND AdmFName3 IS NOT NULL ), ranked AS ( SELECT fn, COUNT(DISTINCT CDSCode) AS schools_run FROM scope GROUP BY fn ORDER BY schools_run DESC, fn ASC LIMIT 2 ), districts AS ( SELECT DISTINCT District FROM schools WHERE County IN ('Amador','Madera') AND DOCType IN ('Unified School District','Elementary School District','High School District','County Office of Education (COE)') ) SELECT d.District AS district_name, r.fn AS first_name, ( SELECT COUNT(DISTINCT s.CDSCode) FROM scope s WHERE s.District = d.District AND s.fn = r.fn ) AS school_count FROM districts d CROSS JOIN ranked r ORDER BY d.District, r.fn",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 21,
+    "db_id": "california_schools",
+    "question": "For the 2014-2015 academic year, what was the average number of enrolled students aged 5 to 17 eligible for free or reduced price meals per Youth Authority school? Count every Youth Authority school regardless of its status (active, closed, or merged), and treat a Youth Authority school with no meal-program record as zero. Please give me just that one number, rounded to two decimal places.",
+    "evidence": "A Youth Authority school is a school the state directory classifies as a Youth Authority Facility.",
+    "SQL": "SELECT ROUND(SUM(COALESCE(T1.`FRPM Count (Ages 5-17)`, 0.0)) * 1.0 / COUNT(T2.CDSCode), 2) AS avg_frpm_ages_5_17 FROM schools AS T2 LEFT JOIN frpm AS T1 ON T1.CDSCode = T2.CDSCode WHERE T2.SOCType LIKE '%Youth Authority%'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 22,
+    "db_id": "california_schools",
+    "question": "I have a school's CDS code from a separate list of Alameda County schools on Breakfast Provision 2, and I need to confirm which school it is. For the school with CDS code 1612590136051, please give me the school name and the educational instruction level name. This CDS code identifies exactly one school, so return only that school.",
+    "evidence": "Breakfast Provision 2: the NSLP provision status category the school participates in. CDS code 1612590136051: the school identifier being asked about.",
+    "SQL": "SELECT s.School, s.EILName FROM schools AS s INNER JOIN frpm AS f ON s.CDSCode = f.CDSCode WHERE f.`NSLP Provision Status` = 'Breakfast Provision 2' AND f.`County Name` = 'Alameda' AND CAST(s.CDSCode AS INTEGER) = 1612590136051",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 23,
+    "db_id": "california_schools",
+    "question": "I'm looking at the schools that the State Board of Education directly runs or charters. Which individual school among them had the most students score at least 1500 on the SAT? Please give me that school's name and its administrator's email address. If two schools tie on that count, list both.",
+    "evidence": "Schools run or chartered by the State Board of Education are identified by their district ownership type.",
+    "SQL": "SELECT T2.School, T2.AdmEmail1 FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode WHERE T2.DOCType = 'State Board of Education' AND T1.rtype = 'S' AND T1.NumGE1500 = (SELECT MAX(T3.NumGE1500) FROM satscores AS T3 INNER JOIN schools AS T4 ON T3.cds = T4.CDSCode WHERE T4.DOCType = 'State Board of Education' AND T3.rtype = 'S')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 25,
+    "db_id": "california_schools",
+    "question": "I'm working on a story about campuses Los Angeles County opened during 2007 and the SAT participation they drew. What was the average number of SAT test takers per school across Los Angeles County schools that opened during 2007 and are run by a school district? Please give me that single number, rounded to two decimals. A few things to keep in mind: a county office of education counts as the school district for the schools it runs; \"opened during 2007\" means the opening date falls in calendar year 2007; and a school with no SAT record counts as zero test takers.",
+    "evidence": "SAT test takers: the number of test takers recorded for the school.",
+    "SQL": "SELECT ROUND(SUM(COALESCE(sat.NumTstTakr, 0)) * 1.0 / COUNT(*), 2) AS avg_sat_test_takers FROM schools AS s LEFT JOIN satscores AS sat ON sat.cds = s.CDSCode WHERE s.County = 'Los Angeles' AND strftime('%Y', s.OpenDate) = '2007' AND (s.DOCType LIKE '%school district%' OR s.DOCType LIKE '%county office of education%')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 26,
+    "db_id": "california_schools",
+    "question": "I'm reviewing charter school funding models and want to compare the directly funded and locally funded charters that are currently in operation. For each of the two funding categories, please give me: (1) the number of charter schools currently in operation, counting only schools the directory lists as active (open), not closed or merged; (2) total 2014-2015 K-12 enrollment; (3) the average percentage of students eligible for free or reduced-price meals, on a 0-100 scale, rounded to two decimals; and (4) the average combined SAT score (reading + math + writing) across schools that have reported scores, rounded to two decimals. Note that schools without SAT results should still count in the school count, enrollment total, and meal-eligibility average. Please give me these figures grouped by funding category.",
+    "evidence": "Directly funded and locally funded are the two charter funding categories. Free or reduced-price meal eligibility is measured by the K-12 eligible percentage. Combined SAT score is the sum of the average reading, math and writing scores.",
+    "SQL": "SELECT s.FundingType AS funding_category, COUNT(*) AS operating_charter_schools, SUM(f.`Enrollment (K-12)`) AS total_k12_enrollment, ROUND(AVG(f.`Percent (%) Eligible FRPM (K-12)`)*100, 2) AS avg_frpm_percentage, ROUND(AVG(sat.AvgScrRead + sat.AvgScrMath + sat.AvgScrWrite), 2) AS avg_combined_sat FROM schools s LEFT JOIN frpm f ON f.CDSCode = s.CDSCode LEFT JOIN satscores sat ON sat.cds = s.CDSCode WHERE s.Charter = 1 AND s.StatusType = 'Active' AND s.FundingType IN ('Directly funded', 'Locally funded') GROUP BY s.FundingType ORDER BY funding_category",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 27,
+    "db_id": "california_schools",
+    "question": "Among California's state special schools, which one begins enrolling students at the latest grade level? Please give me: the school's name, the earliest grade level covered by its K-12 enrollment, its K-12 enrollment, and how many SAT test takers it had. In the grade-level codes, P means pre-kindergarten and K means kindergarten, and grades progress from pre-kindergarten to kindergarten to grades 1 through 12 — so a school starting at grade 1 starts later than one starting at kindergarten. If a state special school has no SAT record, still consider it a candidate and report it as having 0 SAT test takers. If two schools start at the same grade level, prefer the one with the larger K-12 enrollment; if still tied, the one whose name comes first alphabetically. The data is for the 2014-2015 school year.",
+    "evidence": "A state special school is a school operated by the state of California that serves students with special needs, such as the schools for the deaf or the blind.",
+    "SQL": "SELECT s.School AS school_name, f.`Low Grade` AS starting_grade, f.`Enrollment (K-12)` AS k12_enrollment, COALESCE(t.NumTstTakr, 0) AS sat_test_takers FROM schools s JOIN frpm f ON f.CDSCode = s.CDSCode LEFT JOIN satscores t ON t.cds = s.CDSCode WHERE s.DOCTYPE = 'State Special Schools' ORDER BY CASE f.`Low Grade` WHEN 'P' THEN 0 WHEN 'K' THEN 1 ELSE CAST(f.`Low Grade` AS INTEGER) + 1 END DESC, f.`Enrollment (K-12)` DESC, s.School ASC LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 28,
+    "db_id": "california_schools",
+    "question": "I'm putting together a brief on SAT participation among California's larger public schools. How many individual named school sites in the state with a K-12 enrollment over 500 and a highest grade served of 8 or below had no SAT test takers? I just need the school_count, a single whole number. Please count a school as an individual school site with a name - district and county offices of education are not schools. Include every qualifying school site statewide even if it shows no SAT results at all; such a site simply had no test takers. By highest grade served I mean the top grade level the school serves, as a grade number from 1 through 12.",
+    "evidence": "",
+    "SQL": "SELECT COUNT(*) AS school_count FROM schools AS s JOIN frpm AS f ON f.CDSCode = s.CDSCode LEFT JOIN satscores AS t ON t.cds = s.CDSCode WHERE s.School IS NOT NULL AND f.`Enrollment (K-12)` > 500 AND CAST(f.`High Grade` AS INTEGER) BETWEEN 1 AND 8 AND COALESCE(t.NumTstTakr, 0) = 0",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 29,
+    "db_id": "california_schools",
+    "question": "I'm studying charter schools run by county offices of education. Using the K-12 school meal program records, for the charter schools these county offices operate, broken down by charter funding type (directly funded and locally funded only), I'd like to know: how many are currently operating, their total K-12 enrollment, and their total number of FRPM-eligible K-12 students. A school counts as currently operating only if its status is Active. Please give me one row per funding type, with directly funded first.",
+    "evidence": "FRPM means free or reduced price meal eligibility.",
+    "SQL": "SELECT f.`Charter Funding Type` AS funding_type, COUNT(*) AS active_charter_schools, SUM(f.`Enrollment (K-12)`) AS total_k12_enrollment, SUM(f.`FRPM Count (K-12)`) AS total_frpm_students FROM frpm f INNER JOIN schools s ON f.CDSCode = s.CDSCode WHERE f.`Charter School (Y/N)` = 1 AND f.`District Type` = 'County Office of Education (COE)' AND f.`Charter Funding Type` IN ('Directly funded', 'Locally funded') AND s.StatusType = 'Active' GROUP BY f.`Charter Funding Type` ORDER BY CASE f.`Charter Funding Type` WHEN 'Directly funded' THEN 1 ELSE 2 END",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 30,
+    "db_id": "california_schools",
+    "question": "I'm documenting now-closed California schools whose students performed best on the SAT writing section, and I need the runner-up. Among schools whose status is Closed (not Active, Merged or Pending), and which have an average SAT writing score, can you tell me which school had the second-highest average SAT writing score? By second-highest I mean the best score strictly below the highest – if several schools share that score, please list them all. For each school, give me its name, its own district and county, and its average SAT writing score.",
+    "evidence": "SAT writing score: the average writing score of the school's SAT test takers.",
+    "SQL": "WITH j AS (SELECT T2.School AS School, T2.District AS District, T2.County AS County, T1.AvgScrWrite AS AvgScrWrite FROM satscores AS T1 INNER JOIN schools AS T2 ON T1.cds = T2.CDSCode WHERE T2.StatusType = 'Closed' AND T1.AvgScrWrite IS NOT NULL AND T1.sname IS NOT NULL) SELECT School, District, County, AvgScrWrite FROM j WHERE AvgScrWrite = (SELECT MAX(AvgScrWrite) FROM j WHERE AvgScrWrite < (SELECT MAX(AvgScrWrite) FROM j))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 33,
+    "db_id": "california_schools",
+    "question": "I'm studying the 1980 growth of public schooling in San Diego County. What was the average number of schools per month that opened in San Diego County in 1980 under a school district's jurisdiction? I need just that single number. Please average over all 12 months of 1980 (months with no openings count as zero), and give me the exact average without rounding.",
+    "evidence": "A school district is a local education agency that runs K-12 public schools; it is an elementary school district, a high school district, or a unified school district.",
+    "SQL": "SELECT CAST(COUNT(*) AS REAL) / 12 AS monthly_average FROM schools WHERE County = 'San Diego' AND strftime('%Y', OpenDate) = '1980' AND DOCType IN ('Elementary School District', 'High School District', 'Unified School District');",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 34,
+    "db_id": "california_schools",
+    "question": "Among California schools whose students have an average SAT Math score above 400, what percentage offer virtual instruction, either exclusively or in part? Please give me a single percentage value rounded to one decimal place.",
+    "evidence": "In the school directory, the exclusive-virtual category is coded 'F' and the partial-virtual category is coded 'P'.",
+    "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN s.Virtual IN ('F','P') THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct FROM satscores AS sat JOIN schools AS s ON sat.cds = s.CDSCode WHERE sat.rtype = 'S' AND sat.AvgScrMath > 400",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 35,
+    "db_id": "california_schools",
+    "question": "A parent is asking about a school and could only give me the CDS code 1612590137943. Can you look up that school and give me its name, county, district, and city; its K-12 enrollment; the number of K-12 students eligible for free or reduced price meals and the percentage eligible (report the percentage exactly as it appears, without rounding); and the SAT results - number of test takers, average reading score, average math score, average writing score, and the number of test takers whose total score is at least 1500?",
+    "evidence": "CDS code: the state's County-District-School identification code assigned to each school; FRPM: the Free or Reduced Price Meal program, where the FRPM count is the number of students eligible.",
+    "SQL": "SELECT s.School AS school_name, s.County AS county, s.District AS district, s.City AS city, f.`Enrollment (K-12)` AS enrollment_k12, f.`FRPM Count (K-12)` AS frpm_count, f.`Percent (%) Eligible FRPM (K-12)` AS pct_eligible_frpm, sat.NumTstTakr AS num_sat_takers, sat.AvgScrRead AS avg_reading, sat.AvgScrMath AS avg_math, sat.AvgScrWrite AS avg_writing, sat.NumGE1500 AS num_ge_1500 FROM schools s JOIN frpm f ON f.CDSCode = s.CDSCode LEFT JOIN satscores sat ON sat.cds = s.CDSCode WHERE CAST(s.CDSCode AS INTEGER) = 1612590137943",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 36,
+    "db_id": "california_schools",
+    "question": "I'm putting together a profile of Alameda County high schools, focusing on economic disadvantage among schools that serve up through 12th grade. Among those schools, can you tell me which one has the highest free meal rate? For each school you identify, give me one line with: the school name, its free meal rate to 4 decimal places, whether it is a charter school (Yes/No/Unknown), the grades it serves, and its SAT performance level (Below Average, Average, Above Average, or No SAT Data). Please use the school's grade span of enrollment from the school directory (the GSserved field of the schools table) both to decide whether it serves up through 12th grade and for the grades-it-serves column-do not use the free-meal program record's Low Grade/High Grade for either. If several schools tie for the highest free meal rate, list every one of them.",
+    "evidence": "Free meal rate = Free Meal Count (K-12) / Enrollment (K-12). SAT performance level is based on the SAT total (Reading + Math + Writing): Below Average if below 1200, Average if 1200 to 1500, Above Average if above 1500, and 'No SAT Data' if no SAT scores are available.",
+    "SQL": "WITH cohort AS (SELECT f.`School Name` AS school_name, f.`Free Meal Count (K-12)`*1.0/f.`Enrollment (K-12)` AS free_rate, sc.Charter, sc.GSserved, s.AvgScrRead, s.AvgScrMath, s.AvgScrWrite FROM frpm f LEFT JOIN schools sc ON sc.CDSCode = f.CDSCode LEFT JOIN satscores s ON s.cds = f.CDSCode WHERE f.`County Name` = 'Alameda' AND substr(sc.GSserved, -2) = '12') SELECT school_name, ROUND(free_rate, 4) AS highest_free_meal_rate, CASE WHEN Charter = 1 THEN 'Yes' WHEN Charter = 0 THEN 'No' ELSE 'Unknown' END AS is_charter, GSserved AS grades_served, CASE WHEN AvgScrRead IS NULL THEN 'No SAT Data' WHEN AvgScrRead + AvgScrMath + AvgScrWrite < 1200 THEN 'Below Average' WHEN AvgScrRead + AvgScrMath + AvgScrWrite <= 1500 THEN 'Average' ELSE 'Above Average' END AS sat_performance FROM cohort WHERE free_rate = (SELECT MAX(f2.`Free Meal Count (K-12)`*1.0/f2.`Enrollment (K-12)`) FROM frpm f2 JOIN schools s2 ON s2.CDSCode = f2.CDSCode WHERE f2.`County Name` = 'Alameda' AND substr(s2.GSserved, -2) = '12')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 37,
+    "db_id": "california_schools",
+    "question": "Could you pull a full profile for the school with CDS code 7618040113118? I need its name, phone number, website, average SAT reading, math and writing scores, whether it is a charter school, its K-12 enrollment for the 2014-2015 academic year, and the percentage of its students eligible for free or reduced price meals on a 0-100 scale rounded to two decimal places. Alongside that, please find the highest average SAT math score achieved by any active school with at least 10 SAT test takers – if several schools tie for the highest, just give me that single score – and how far below that highest score this school's math score falls.",
+    "evidence": "CDS code is the California Department of Education's school identifier; a charter school is one with charter status recorded as 1.",
+    "SQL": "WITH Benchmark AS (SELECT MAX(t.AvgScrMath) AS TopMath FROM satscores AS t INNER JOIN schools AS s ON s.CDSCode = t.cds WHERE s.StatusType = 'Active' AND t.NumTstTakr >= 10) SELECT s.School AS \"School Name\", s.Phone AS \"Phone Number\", s.Website AS \"Website\", t.AvgScrRead AS \"Average SAT Reading Score\", t.AvgScrMath AS \"Average SAT Math Score\", t.AvgScrWrite AS \"Average SAT Writing Score\", f.`Charter School (Y/N)` AS \"Charter School Status\", f.`Enrollment (K-12)` AS \"K-12 Enrollment (2014-2015)\", ROUND(f.`Percent (%) Eligible FRPM (K-12)` * 100, 2) AS \"Percent Eligible Free/Reduced Price Meals\", b.TopMath AS \"Highest Average Math Score\", b.TopMath - t.AvgScrMath AS \"Gap Below Highest Math Score\" FROM schools AS s INNER JOIN satscores AS t ON t.cds = s.CDSCode LEFT JOIN frpm AS f ON f.CDSCode = s.CDSCode AND f.`Academic Year` = '2014-2015' CROSS JOIN Benchmark AS b WHERE CAST(s.CDSCode AS INTEGER) = 7618040113118",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 38,
+    "db_id": "california_schools",
+    "question": "I'm mapping where exclusively virtual schools are concentrated. For the five counties with the most exclusively virtual schools - if several counties tie with the fifth-highest count, include all of them - please give me for each county: the county name, how many exclusively virtual schools it has, and the name of the exclusively virtual school in that county with the highest average SAT reading score. If several schools tie for the highest average reading score in a county, list each of them. If none of the county's exclusively virtual schools has a reported reading average, show 'None' as the school name.",
+    "evidence": "An exclusively virtual school is one whose Virtual field holds the code 'F'.",
+    "SQL": "WITH virtual_counts AS ( SELECT County, COUNT(*) AS virtual_schools FROM schools WHERE Virtual = 'F' GROUP BY County ), top_counties AS ( SELECT County, virtual_schools FROM virtual_counts WHERE virtual_schools >= ( SELECT MIN(virtual_schools) FROM ( SELECT virtual_schools FROM virtual_counts ORDER BY virtual_schools DESC, County LIMIT 5 ) ) ), best AS ( SELECT s.County, s.School, RANK() OVER (PARTITION BY s.County ORDER BY sat.AvgScrRead DESC) AS r FROM schools s JOIN satscores sat ON s.CDSCode = sat.cds WHERE s.Virtual = 'F' AND sat.AvgScrRead IS NOT NULL ) SELECT t.County, t.virtual_schools, COALESCE(b.School, 'None') AS School FROM top_counties t LEFT JOIN best b ON b.County = t.County AND b.r = 1 ORDER BY t.virtual_schools DESC, t.County",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 40,
+    "db_id": "california_schools",
+    "question": "I'm studying how concentrated economic need relates to SAT outcomes in California public schools. Among regular, non-charter schools with more than 100 K-12 students, I'd like two extremes plus one benchmark school: the school with the largest count of FRPM-eligible students, the school with the smallest FRPM share (the proportion of its K-12 enrollment that is FRPM-eligible – smallest by that share, not the raw count), and the school with CDS code 4615150435602 from my notes. If a school answers more than one part, report it once per part, and label each row with which part it answers ('largest FRPM-eligible count', 'smallest FRPM share', or 'the CDS code from my notes', in that order). Include ties. For each school, please give: school name, county, city, full mailing address as four columns (mailing street, mailing city, mailing state, mailing ZIP), website, K-12 enrollment, FRPM-eligible student count, FRPM share, average total SAT score (reading + math + writing) among its SAT takers, percentage of its SAT takers scoring 1500 or more, opening date, and status ('closed' if a closing date is recorded, otherwise 'open'). Nothing else, please.",
+    "evidence": "CDS code: the California Department of Education's identification code for a school; the benchmark school in my notes is identified by CDS code 4615150435602.",
+    "SQL": "WITH cohort AS (SELECT f.CDSCode, f.`School Name` AS SchoolName, f.`FRPM Count (K-12)` AS FRPMCount, f.`Enrollment (K-12)` AS Enrollment, f.`FRPM Count (K-12)` * 1.0 / f.`Enrollment (K-12)` AS FRPMShare, CAST(f.CDSCode AS INTEGER) AS code_num FROM frpm f WHERE f.`Charter School (Y/N)` = 0 AND f.`Enrollment (K-12)` > 100) SELECT 'largest FRPM-eligible count' AS RequestPart, c.SchoolName AS SchoolName, s.County AS County, s.City AS City, s.MailStreet AS MailingStreet, s.MailCity AS MailingCity, s.MailState AS MailingState, s.MailZip AS MailingZip, s.Website AS Website, c.Enrollment AS Enrollment, c.FRPMCount AS FRPMCount, c.FRPMShare AS FRPMShare, t.AvgScrRead + t.AvgScrMath + t.AvgScrWrite AS AvgTotalSAT, t.NumGE1500 * 100.0 / NULLIF(t.NumTstTakr, 0) AS Pct1500Plus, s.OpenDate AS OpenDate, CASE WHEN s.ClosedDate IS NOT NULL THEN 'closed' ELSE 'open' END AS SchoolStatus FROM cohort c JOIN schools s ON c.code_num = CAST(s.CDSCode AS INTEGER) LEFT JOIN satscores t ON c.code_num = CAST(t.cds AS INTEGER) WHERE c.FRPMCount = (SELECT MAX(x.FRPMCount) FROM cohort x) UNION ALL SELECT 'smallest FRPM share', c.SchoolName, s.County, s.City, s.MailStreet, s.MailCity, s.MailState, s.MailZip, s.Website, c.Enrollment, c.FRPMCount, c.FRPMShare, t.AvgScrRead + t.AvgScrMath + t.AvgScrWrite, t.NumGE1500 * 100.0 / NULLIF(t.NumTstTakr, 0), s.OpenDate, CASE WHEN s.ClosedDate IS NOT NULL THEN 'closed' ELSE 'open' END FROM cohort c JOIN schools s ON c.code_num = CAST(s.CDSCode AS INTEGER) LEFT JOIN satscores t ON c.code_num = CAST(t.cds AS INTEGER) WHERE c.FRPMShare = (SELECT MIN(x.FRPMShare) FROM cohort x) UNION ALL SELECT 'the CDS code from my notes', c.SchoolName, s.County, s.City, s.MailStreet, s.MailCity, s.MailState, s.MailZip, s.Website, c.Enrollment, c.FRPMCount, c.FRPMShare, t.AvgScrRead + t.AvgScrMath + t.AvgScrWrite, t.NumGE1500 * 100.0 / NULLIF(t.NumTstTakr, 0), s.OpenDate, CASE WHEN s.ClosedDate IS NOT NULL THEN 'closed' ELSE 'open' END FROM cohort c JOIN schools s ON c.code_num = CAST(s.CDSCode AS INTEGER) LEFT JOIN satscores t ON c.code_num = CAST(t.cds AS INTEGER) WHERE c.code_num = 4615150435602",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 41,
+    "db_id": "california_schools",
+    "question": "I'm auditing FRPM enrollment reporting and need to contact some elementary and middle schools. Please list the name and street address of every named school whose K-12 enrollment exceeds its enrollment of students aged 5-17 by more than 30 students, and whose highest grade of enrollment is grade 8 or below. Kindergarten counts as grade 8 or below. Give me one row per school; any order is fine.",
+    "evidence": "K-12 enrollment is enrollment counted for kindergarten through grade 12. Enrollment of ages 5-17 is enrollment counted for students aged 5 through 17. Highest grade of enrollment is the highest grade level the school enrolls students in (e.g., grade 8 for a school serving kindergarten through grade 8).",
+    "SQL": "SELECT s.School, s.Street FROM schools AS s JOIN frpm AS f ON f.`CDSCode` = s.`CDSCode` WHERE s.School IS NOT NULL AND f.`Enrollment (K-12)` - f.`Enrollment (Ages 5-17)` > 30 AND (f.`High Grade` = 'K' OR (f.`High Grade` = CAST(CAST(f.`High Grade` AS INTEGER) AS TEXT) AND CAST(f.`High Grade` AS INTEGER) <= 8)) ORDER BY s.`CDSCode`",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 42,
+    "db_id": "california_schools",
+    "question": "I'm auditing high-school-level campuses that draw enrollments beyond their surrounding school-age population. Can you give me a list of schools where the K-12 enrollment exceeds the ages-5-17 enrollment by more than 30, limited to schools whose lowest served grade is grade 9 or a later grade (a school's lowest served grade being the low end of the grade range reported in the same enrollment record as its K-12 and ages-5-17 counts)? For each school, I just need the school name and street address. Please order the results by the school's CDS code, smallest first.",
+    "evidence": "CDS code: a school's identifier in the California schools data.",
+    "SQL": "SELECT s.School, s.Street FROM schools AS s JOIN frpm AS f ON f.`CDSCode` = s.`CDSCode` WHERE s.School IS NOT NULL AND f.`Enrollment (K-12)` - f.`Enrollment (Ages 5-17)` > 30 AND CAST(f.`Low Grade` AS INTEGER) BETWEEN 9 AND 12 ORDER BY s.CDSCode",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 43,
+    "db_id": "california_schools",
+    "question": "I'm researching where high SAT performance coexists with concentrated poverty, to help target college-access support by county. For the 2014-15 academic year, for each county, how many schools had both a K-12 free-meal eligibility rate above 0.1 and at least one SAT taker scoring 1500 or higher on the school's own SAT record? Please list only counties that have at least one such school, with the county name and the number of its qualifying schools, sorted from most such schools to fewest, and alphabetically by county name when counties tie.",
+    "evidence": "K-12 free-meal eligibility rate: the share of a school's K-12 enrollment that is eligible for free meals (free meal count divided by K-12 enrollment).",
+    "SQL": "SELECT s.cname AS county, COUNT(*) AS qualifying_schools FROM satscores AS s JOIN frpm AS f ON f.CDSCode = s.cds WHERE s.rtype = 'S' AND s.NumGE1500 > 0 AND f.`Enrollment (K-12)` > 0 AND 1.0 * f.`Free Meal Count (K-12)` / f.`Enrollment (K-12)` > 0.1 GROUP BY s.cname ORDER BY qualifying_schools DESC, county ASC",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 45,
+    "db_id": "california_schools",
+    "question": "I'm working on a story about the largest schools in the state with the worst SAT excellence rates. Among schools where at least 700 students took the SAT, can you find the school with the lowest SAT excellence rate? If several schools tie for the lowest rate, go with the one with the smallest school code. I just need that school's street, city, ZIP code and state so I can visit and request an interview.",
+    "evidence": "The SAT excellence rate is the share of SAT test takers scoring at least 1500. A school code is a number.",
+    "SQL": "SELECT s.Street, s.City, s.Zip, s.State FROM satscores AS sat JOIN schools AS s ON s.CDSCode = sat.cds LEFT JOIN frpm AS f ON f.CDSCode = sat.cds WHERE sat.rtype = 'S' AND sat.NumGE1500 IS NOT NULL AND sat.NumTstTakr >= 700 ORDER BY 1.0 * sat.NumGE1500 / sat.NumTstTakr ASC, CAST(f.`School Code` AS INTEGER) ASC LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 47,
+    "db_id": "california_schools",
+    "question": "I'm preparing a mailing campaign and need a list of public high schools in Los Angeles County that have more than 500 free or reduced-price meal recipients ages 5-17. By public high schools I mean every public high-school category in the meal program report - regular high schools, continuation high schools, and high schools in single-school districts - not just regular ones; middle and junior high schools don't count. For each school, please give me the school name exactly as listed in the school directory, plus the campus (physical) street address - not a mailing or post-office address - along with the city, state and ZIP code, each as a separate field. Schools sharing a name are separate schools, so one row per school. Please sort the list by school name.",
+    "evidence": "'Free or reduced-price meal recipients ages 5-17' refers to the count reported in the meal program report for students ages 5-17 receiving free or reduced-price meals.",
+    "SQL": "SELECT s.School AS school_name, s.Street, s.City, s.State, s.Zip FROM frpm f JOIN schools s ON f.CDSCode = s.CDSCode WHERE f.\"County Name\" = 'Los Angeles' AND f.\"School Type\" LIKE '%High School%' AND f.\"School Type\" NOT LIKE '%Junior%' AND f.\"FRPM Count (Ages 5-17)\" > 500 ORDER BY s.School, s.CDSCode",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 296,
+    "db_id": "student_club",
+    "question": "What is the total amount spent on Student Club events in 2019 minus the total spent on events in 2020?",
+    "evidence": "",
+    "SQL": "SELECT SUM(CASE WHEN SUBSTR(T1.event_date, 1, 4) = '2019' THEN T2.spent ELSE 0 END) - SUM(CASE WHEN SUBSTR(T1.event_date, 1, 4) = '2020' THEN T2.spent ELSE 0 END) AS num FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 297,
+    "db_id": "student_club",
+    "question": "What note was recorded for the fundraising proceeds received on September 14, 2019?",
+    "evidence": "",
+    "SQL": "SELECT notes FROM income WHERE source = 'Fundraising' AND date_received = '2019-09-14'",
+    "difficulty": "simple"
+  },
+  {
+    "question_id": 298,
+    "db_id": "student_club",
+    "question": "What is the ratio of the Advertisement budget for the Yearly Kickoff meeting to that for the October Meeting?",
+    "evidence": "",
+    "SQL": "SELECT CAST(SUM(CASE WHEN T2.event_name = 'Yearly Kickoff' THEN T1.amount ELSE 0 END) AS REAL) / SUM(CASE WHEN T2.event_name = 'October Meeting' THEN T1.amount ELSE 0 END) FROM budget AS T1 INNER JOIN event AS T2 ON T1.link_to_event = T2.event_id WHERE T1.category = 'Advertisement' AND T2.type = 'Meeting'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 300,
+    "db_id": "student_club",
+    "question": "List the name of students that have attended more than 7 events.",
+    "evidence": "",
+    "SQL": "SELECT T1.first_name, T1.last_name FROM member AS T1 INNER JOIN attendance AS T2 ON T1.member_id = T2.link_to_member GROUP BY T2.link_to_member HAVING COUNT(T2.link_to_event) > 7",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 302,
+    "db_id": "student_club",
+    "question": "I'm putting together a review of last fall's activities and want to see how the Women's Soccer game compared to a typical event that semester. Please give me one row with: the number of students who attended the Women's Soccer event, the average number of students who attended events held in fall 2019 rounded to one decimal place, and a verdict of 'more', 'fewer' or 'equal' comparing the Women's Soccer head count to that average. Fall 2019 means events from 1 September 2019 through 30 November 2019 inclusive, and every event that semester counts toward the average even if nobody attended it. The verdict should compare the Women's Soccer head count to the rounded average: above it is 'more', below is 'fewer', exactly equal is 'equal'.",
+    "evidence": "Women's Soccer is an event name; attendance at an event is the number of members who attended it.",
+    "SQL": "WITH fall_events AS (SELECT e.event_id, (SELECT COUNT(*) FROM attendance AS a WHERE a.link_to_event = e.event_id) AS attendees FROM event AS e WHERE e.event_date >= '2019-09-01' AND e.event_date < '2019-12-01'), agg AS (SELECT ROUND(AVG(attendees), 1) AS avg_att FROM fall_events), soccer AS (SELECT COUNT(*) AS head_count FROM attendance AS a JOIN event AS e ON e.event_id = a.link_to_event WHERE e.event_name = 'Women''s Soccer') SELECT s.head_count AS soccer_attendance, g.avg_att AS average_attendance, CASE WHEN s.head_count > g.avg_att THEN 'more' WHEN s.head_count < g.avg_att THEN 'fewer' ELSE 'equal' END AS verdict FROM soccer AS s CROSS JOIN agg AS g;",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 303,
+    "db_id": "student_club",
+    "question": "I'm reviewing our roster against the catalog and want to see how much of the College of Humanities and Social Sciences' coverage our members actually hold, department by department. For each department in that college, give me: the department's name, the majors it offers, the majors held by at least one of our members, and the average members per major it offers, rounded to two decimals. Membership is as currently listed in the member records, and count a department as belonging to the college when any of its majors sits in the college.",
+    "evidence": "College of Humanities and Social Sciences: one of the colleges that houses departments offering majors.",
+    "SQL": "SELECT m.department, COUNT(DISTINCT m.major_id) AS majors_offered, COUNT(DISTINCT mem.link_to_major) AS majors_held, ROUND(1.0 * COUNT(DISTINCT mem.member_id) / COUNT(DISTINCT m.major_id), 2) AS avg_members_per_major FROM major m LEFT JOIN member mem ON mem.link_to_major = m.major_id WHERE m.college = 'College of Humanities and Social Sciences' GROUP BY m.department",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 304,
+    "db_id": "student_club",
+    "question": "I'm putting together our yearly report and need a breakdown of our 2019 events by event type. For each type of event we held in 2019, please give me: the event type, how many members attended that type's events during 2019, and the total amount budgeted for that type's events in dollars. A few notes: 2019 means the calendar year; the budgeted amount is the planned amount, not what was actually spent. If nothing was budgeted for a type's events, or no member attended them, just show zero. Please list one row per event type, in alphabetical order by event type.",
+    "evidence": "",
+    "SQL": "SELECT e.type AS event_type, (SELECT COUNT(DISTINCT a.link_to_member) FROM attendance a JOIN event e2 ON e2.event_id = a.link_to_event WHERE e2.type = e.type AND SUBSTR(e2.event_date, 1, 4) = '2019') AS members_who_attended, CAST(COALESCE((SELECT SUM(b.amount) FROM budget b JOIN event e3 ON e3.event_id = b.link_to_event WHERE e3.type = e.type AND SUBSTR(e3.event_date, 1, 4) = '2019'), 0) AS REAL) AS total_budgeted FROM event e WHERE SUBSTR(e.event_date, 1, 4) = '2019' GROUP BY e.type ORDER BY e.type",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 305,
+    "db_id": "student_club",
+    "question": "I'm putting together a financial overview for the college that houses the Electrical and Computer Engineering Department. For each department of that college, can you tell me the total dues the club actually received from that department's enrolled members who took part in the club's events, in dollars? Please include every department of the college, showing zero if we received no such dues from it. Just the department name and the total dues per department.",
+    "evidence": "'Dues' is the income source label for membership dues a member pays to the club; 'Member' is the club position of an enrolled member, as opposed to officer or inactive positions.",
+    "SQL": "SELECT m.department, COALESCE(SUM(i.amount), 0) AS total_dues_received FROM major AS m LEFT JOIN member AS mb ON mb.link_to_major = m.major_id AND mb.position = 'Member' LEFT JOIN income AS i ON i.link_to_member = mb.member_id AND i.source = 'Dues' AND EXISTS (SELECT 1 FROM attendance AS a WHERE a.link_to_member = mb.member_id) WHERE m.college IN (SELECT college FROM major WHERE department = 'Electrical and Computer Engineering Department') GROUP BY m.department ORDER BY m.department;",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 306,
+    "db_id": "student_club",
+    "question": "For the mid-year budget review: I need to see, for each member who had to spend more than fifty dollars on an expense, how much room was still left in the budget lines those purchases were charged against. Please give me, per member, their first name, last name, and the total amount left across those budget lines in dollars rounded to two decimals. Order the results from the largest total down to the smallest; if two members have the same total, list them alphabetically by last name and then first name. The totals should cover all expenses on record, and if a budget line ended up overdrawn, its negative remaining amount should count toward the total.",
+    "evidence": "Spending more than fifty dollars on an expense means the expense's dollar cost is over 50. The amount left in a budget line is the amount budgeted for that line minus the amount spent against it.",
+    "SQL": "SELECT m.first_name, m.last_name, ROUND(SUM(b.remaining), 2) AS remaining_total FROM member AS m JOIN (SELECT DISTINCT link_to_member, link_to_budget FROM expense WHERE cost > 50) AS e ON e.link_to_member = m.member_id JOIN budget AS b ON b.budget_id = e.link_to_budget GROUP BY m.member_id, m.first_name, m.last_name ORDER BY remaining_total DESC, m.last_name ASC, m.first_name ASC",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 308,
+    "db_id": "student_club",
+    "question": "How many majors offered by the college that offers Tyler Hewitt's major currently have no enrolled members in the club? Count every major that college offers, by major name.",
+    "evidence": "Enrolled members are the people recorded in the club's membership list.",
+    "SQL": "SELECT COUNT(*) AS num_majors_without_members FROM major AS m WHERE m.college = (SELECT T2.college FROM member AS T1 INNER JOIN major AS T2 ON T1.link_to_major = T2.major_id WHERE T1.first_name = 'Tyler' AND T1.last_name = 'Hewitt') AND NOT EXISTS (SELECT 1 FROM member AS mm WHERE mm.link_to_major = m.major_id)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 310,
+    "db_id": "student_club",
+    "question": "For every budget review event the club has held, can you give me the event name, its location, and the number of members who attended? I need this for the year-end report.",
+    "evidence": "'Budget' is the club's event type for its budget review events, such as the Fall Budget Review and the Spring Budget Review.",
+    "SQL": "SELECT e.event_name, e.location, COUNT(a.link_to_member) AS attended FROM event e LEFT JOIN attendance a ON e.event_id = a.link_to_event WHERE e.type = 'Budget' GROUP BY e.event_id, e.event_name, e.location",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 311,
+    "db_id": "student_club",
+    "question": "I'm planning study-partner pairings around our biggest social-attendance event. Can you tell me which academic majors were most represented among the members who attended the football game? For each major, give me the major name and the number of attendees in that major. If several majors tie for the highest attendee count, list all of them, ordered alphabetically by major name.",
+    "evidence": "Football game: the event named 'Football game'",
+    "SQL": "WITH cnt AS (SELECT mj.major_name AS major_name, COUNT(DISTINCT m.member_id) AS attendees FROM event e JOIN attendance a ON a.link_to_event = e.event_id JOIN member m ON m.member_id = a.link_to_member JOIN major mj ON mj.major_id = m.link_to_major WHERE e.event_name = 'Football game' GROUP BY mj.major_id, mj.major_name) SELECT major_name, attendees FROM cnt WHERE attendees = (SELECT MAX(attendees) FROM cnt) ORDER BY major_name",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 312,
+    "db_id": "student_club",
+    "question": "I want to gauge how much of the university's range of academic programs our club is failing to reach. Out of every major offered by the university - including majors where we have no members - what percentage have no club member studying them? Please give me just that single percentage, between 0 and 100, rounded to two decimal places.",
+    "evidence": "Major: an academic program offered by the university, as listed in the club's records of majors.",
+    "SQL": "SELECT ROUND(CAST((SELECT COUNT(*) FROM major AS m WHERE NOT EXISTS (SELECT 1 FROM member AS mem WHERE mem.link_to_major = m.major_id)) AS REAL) * 100 / (SELECT COUNT(*) FROM major), 2) AS percentage",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 314,
+    "db_id": "student_club",
+    "question": "I'm finalizing the semester wrap-up report and need one number: how many different kinds of things the club bought for events that went over budget this semester. A few things to keep in mind: an event counts as over budget if, in at least one of its budgeted categories, we spent more than we budgeted for that category - the budgeted amount minus what was actually spent came out below zero. Also, a single purchase can cover several kinds of things at once, and the purchase description lists what it bought, so make sure each kind is counted. The answer should cover the whole semester shown in the records, and I just need the single integer count, nothing else.",
+    "evidence": "went over budget: a budgeted category of the event ended with more spent than was budgeted for it, i.e. the amount budgeted minus the amount spent is below zero; kind of thing: a type of item bought, like water, pizza or posters",
+    "SQL": "WITH RECURSIVE over_budget_events AS (SELECT DISTINCT link_to_event FROM budget WHERE amount - spent < 0), purchases AS (SELECT ex.expense_description AS d FROM expense ex JOIN budget b ON ex.link_to_budget = b.budget_id WHERE b.link_to_event IN (SELECT link_to_event FROM over_budget_events)), items(item, rest) AS (SELECT TRIM(SUBSTR(d || ',', 1, INSTR(d || ',', ',') - 1)), SUBSTR(d || ',', INSTR(d || ',', ',') + 1) FROM purchases UNION ALL SELECT TRIM(SUBSTR(rest, 1, INSTR(rest, ',') - 1)), SUBSTR(rest, INSTR(rest, ',') + 1) FROM items WHERE rest <> '') SELECT COUNT(DISTINCT LOWER(item)) AS kinds FROM items WHERE item <> ''",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 316,
+    "db_id": "student_club",
+    "question": "For my report on the club's academic makeup, could you tell me how many members on the club roster major in a department of the College of Humanities and Social Sciences, and how many members do not? The two counts together should cover every member on the roster, with each member counted in exactly one of the two groups. A member counts as majoring in the college only if the department offering their major belongs to the College of Humanities and Social Sciences.",
+    "evidence": "The College of Humanities and Social Sciences is a college made up of certain departments; membership in the college is determined by which department offers a member's major.",
+    "SQL": "WITH flag AS (SELECT m.member_id, CASE WHEN b.college = 'College of Humanities and Social Sciences' THEN 1 ELSE 0 END AS in_college FROM member m LEFT JOIN major b ON m.link_to_major = b.major_id) SELECT SUM(in_college) AS members_in_college, COUNT(*) - SUM(in_college) AS members_not_in_college FROM flag",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 317,
+    "db_id": "student_club",
+    "question": "For our snack budget planning: among the events that spent money on chips, which event has the highest budget amount? By budget amount I mean a single budget line, not a total across lines - compare events by their largest single budgeted line. If several events tie on that largest line, list all of their names. Please just give me the event name(s).",
+    "evidence": "",
+    "SQL": "WITH chip_events AS (SELECT DISTINCT b.link_to_event AS event_id FROM budget AS b INNER JOIN expense AS x ON x.link_to_budget = b.budget_id WHERE x.expense_description LIKE '%chips%') SELECT e.event_name FROM event AS e INNER JOIN budget AS b ON b.link_to_event = e.event_id WHERE e.event_id IN (SELECT event_id FROM chip_events) AND b.amount = (SELECT MAX(amount) FROM budget WHERE link_to_event IN (SELECT event_id FROM chip_events))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 318,
+    "db_id": "student_club",
+    "question": "What is the date of the Vice President's most recent expense on record, and what is the total cost of all expenses incurred on that date? Consider all expenses on record with no earlier cut-off, and give the total exactly as it appears in the records, without rounding.",
+    "evidence": "Vice President is a position of the Student Club.",
+    "SQL": "SELECT e.expense_date, SUM(e.cost) AS total_cost FROM expense e JOIN member m ON m.member_id = e.link_to_member WHERE m.position = 'Vice President' AND e.expense_date = (SELECT MAX(e2.expense_date) FROM expense e2 JOIN member m2 ON m2.member_id = e2.link_to_member WHERE m2.position = 'Vice President') GROUP BY e.expense_date",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 319,
+    "db_id": "student_club",
+    "question": "I'm reviewing member engagement for our club's events in MU 215. Can you give me, for each event category of events held at MU 215, the number of club members who attended those events? Please count events regardless of their status (planning, open, or closed), and make sure every category that had events at MU 215 shows up, even if none of its events had any attendees.",
+    "evidence": "MU 215: the room name as the event location.",
+    "SQL": "SELECT e.type AS event_category, COUNT(DISTINCT a.link_to_member) AS attended_members FROM event e LEFT JOIN attendance a ON a.link_to_event = e.event_id WHERE e.location = 'MU 215' GROUP BY e.type",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 320,
+    "db_id": "student_club",
+    "question": "I'm putting together a recruitment report for the colleges and want to know which parts of the university our club's membership actually draws from. For every person on the roster-regardless of their position in the club-look at their major, and the college that houses the department offering that major. Which college or colleges do the most majors on our roster come from, and how many majors is that? If there's a tie at the top, give me every college tied at that count. Please list the colleges in alphabetical order by college name, and return just each college's name and its number of majors.",
+    "evidence": "Major: a field of study offered by a department housed in a college.",
+    "SQL": "WITH cnt AS (SELECT mj.college AS college, COUNT(DISTINCT mj.major_id) AS majors FROM member m JOIN major mj ON mj.major_id = m.link_to_major GROUP BY mj.college) SELECT college, majors FROM cnt WHERE majors = (SELECT MAX(majors) FROM cnt) ORDER BY college",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 322,
+    "db_id": "student_club",
+    "question": "I'm reconciling what we budgeted for September events against what we actually spent. Can you give me the total amount budgeted for the September 2019 events that served pizza? By September 2019 I mean events dated September 1 through September 30, 2019. An event counts as having served pizza if pizza was among the expenses booked to it. Please include every budget line for those events, whatever the category - not just the food lines. All I need back is the single dollar figure for that total.",
+    "evidence": "A pizza expense means an expense whose description is Pizza.",
+    "SQL": "WITH pizza_events AS (SELECT DISTINCT b.link_to_event AS event_id FROM expense e JOIN budget b ON e.link_to_budget = b.budget_id WHERE e.expense_description = 'Pizza'), sept_events AS (SELECT event_id FROM event WHERE event_date >= '2019-09-01' AND event_date < '2019-10-01') SELECT ROUND(SUM(b.amount), 2) AS total_budgeted FROM budget b JOIN sept_events s ON s.event_id = b.link_to_event WHERE b.link_to_event IN (SELECT event_id FROM pizza_events)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 323,
+    "db_id": "student_club",
+    "question": "Hi - I need one overall figure for the budget next year: what's the average total amount we've actually spent per event, counting all budget categories, across every event we've ever recorded? Please give me the average in dollars, rounded to two decimal places, with no date restriction.",
+    "evidence": "",
+    "SQL": "WITH per_event AS (SELECT e.event_id, COALESCE(SUM(b.spent), 0) AS total_spent FROM event e LEFT JOIN budget b ON b.link_to_event = e.event_id GROUP BY e.event_id) SELECT ROUND(AVG(total_spent), 2) AS average_total_spent_per_event FROM per_event",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 324,
+    "db_id": "student_club",
+    "question": "Among our closed events that stayed within budget (total spending not exceeding total budget), which one had the most purchases? Please give me just that event's name. Consider every closed event that didn't go over budget, including events with no purchases at all. If two events tie for the most purchases, report only the one with the alphabetically first event ID.",
+    "evidence": "A purchase is a single item recorded on an expense record; one expense record may list several items. Total budget is the sum of budgeted amounts across all budget lines of the event; total spending is the sum of spent amounts across all budget lines of the event.",
+    "SQL": "WITH budget_totals AS (SELECT link_to_event, SUM(spent) AS total_spending, SUM(amount) AS total_budget FROM budget GROUP BY link_to_event), items AS (SELECT b.link_to_event, SUM(LENGTH(x.expense_description) - LENGTH(REPLACE(x.expense_description, ',', '')) + 1) AS purchases FROM expense x JOIN budget b ON b.budget_id = x.link_to_budget GROUP BY b.link_to_event) SELECT e.event_name FROM event e LEFT JOIN budget_totals bt ON bt.link_to_event = e.event_id LEFT JOIN items i ON i.link_to_event = e.event_id WHERE e.status = 'Closed' AND (bt.total_budget IS NULL OR bt.total_spending <= bt.total_budget) GROUP BY e.event_id, e.event_name ORDER BY COALESCE(i.purchases, 0) DESC, e.event_id LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 325,
+    "db_id": "student_club",
+    "question": "For our year-end review, I want to know which event formats bring in the most people. Looking at our whole club year (every event from September 2019 through May 2020), which event type was attended by the most members, and how many members attended that type's events? If several event types tie for the most, list every one of them. Just give me the event type and the number of members for it - nothing else.",
+    "evidence": "By \"attended\" I mean a member coming to an event; event type is the kind of event, e.g. Meeting, Social, Game, Election, Community Service.",
+    "SQL": "WITH member_counts AS (SELECT e.type AS event_type, COUNT(DISTINCT a.link_to_member) AS members FROM event e LEFT JOIN attendance a ON a.link_to_event = e.event_id GROUP BY e.type) SELECT event_type, members FROM member_counts WHERE members = (SELECT MAX(members) FROM member_counts) ORDER BY event_type",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 326,
+    "db_id": "student_club",
+    "question": "I'm putting together next semester's purchasing plan and want to know which food and drink item the club buys most often. Among purchases made under the food budget only, which single item appears on the most purchase records, and how many purchase records mention it? If two items are tied, go with the one whose name comes first alphabetically. Please give me just the item's name and that record count.",
+    "evidence": "A purchase record is an entry in the club's expense records for money spent on a purchase.",
+    "SQL": "WITH RECURSIVE items(expense_id, item, rest) AS (SELECT e.expense_id, '', e.expense_description || ',' FROM expense e JOIN budget b ON e.link_to_budget = b.budget_id WHERE b.category = 'Food' UNION ALL SELECT expense_id, trim(substr(rest, 1, instr(rest, ',') - 1)), substr(rest, instr(rest, ',') + 1) FROM items WHERE rest <> '') SELECT item AS item_name, COUNT(DISTINCT expense_id) AS record_count FROM items WHERE item <> '' GROUP BY item ORDER BY record_count DESC, item LIMIT 1",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 329,
+    "db_id": "student_club",
+    "question": "I'm preparing the year-end audit of club spending. For each item Sacha Harrison bought with club money, I need the item name and how many times she bought it. Can you give me that list?",
+    "evidence": "By \"item\" I mean an individual thing named in a record of what money was spent for.",
+    "SQL": "WITH RECURSIVE split(rest, item) AS (SELECT expense_description || ',', '' FROM expense WHERE link_to_member = (SELECT member_id FROM member WHERE first_name = 'Sacha' AND last_name = 'Harrison') UNION ALL SELECT substr(rest, instr(rest, ',') + 1), trim(substr(rest, 1, instr(rest, ',') - 1)) FROM split WHERE rest <> '') SELECT item, COUNT(*) AS times FROM split WHERE item <> '' GROUP BY item ORDER BY item",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 330,
+    "db_id": "student_club",
+    "question": "I'm putting together the end-of-term spending review. Who bought the most different kinds of items in October or November 2019? Please give me that member's full name, how many different kinds of items they bought in those two months, and their total spending in dollars over the same period. If two members tie for the most kinds, list every tied member with their kind count and spending.",
+    "evidence": "An item is one of the individual things a purchase covered, such as a pizza or a bottle of water.",
+    "SQL": "WITH RECURSIVE split AS (SELECT link_to_member, expense_description AS rest FROM expense WHERE expense_date BETWEEN '2019-10-01' AND '2019-11-30' UNION ALL SELECT link_to_member, SUBSTR(rest, INSTR(rest || ',', ',') + 1) FROM split WHERE rest <> ''), items AS (SELECT link_to_member, TRIM(SUBSTR(rest, 1, INSTR(rest || ',', ',') - 1)) AS item FROM split WHERE rest <> ''), kinds AS (SELECT link_to_member, COUNT(DISTINCT item) AS kind_count FROM items GROUP BY link_to_member), spend AS (SELECT link_to_member, SUM(cost) AS total_spending FROM expense WHERE expense_date BETWEEN '2019-10-01' AND '2019-11-30' GROUP BY link_to_member) SELECT m.first_name || ' ' || m.last_name AS full_name, k.kind_count, s.total_spending FROM kinds k JOIN spend s ON s.link_to_member = k.link_to_member JOIN member m ON m.member_id = k.link_to_member WHERE k.kind_count = (SELECT MAX(kind_count) FROM kinds)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 331,
+    "db_id": "student_club",
+    "question": "For our department report, I need to know how many different fields of study our club members from the Political Science Department represent. Only count members of the Political Science Department - members from other departments don't count. Just give me the number of different majors studied by those members.",
+    "evidence": "A major is a field of study offered by a department.",
+    "SQL": "SELECT COUNT(DISTINCT T2.major_id) AS different_majors FROM member AS T1 INNER JOIN major AS T2 ON T1.link_to_major = T2.major_id WHERE T2.department = 'Political Science Department'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 332,
+    "db_id": "superhero",
+    "question": "Among Marvel Comics superheroes with a known eye colour, rank the eye colours by number of superheroes. Give each colour, its hero count, and its rank, most common first; break display-order ties alphabetically.",
+    "evidence": "",
+    "SQL": "WITH colour_counts AS (SELECT c.colour AS eye_colour, COUNT(*) AS hero_count FROM superhero AS s JOIN colour AS c ON c.id = s.eye_colour_id JOIN publisher AS p ON p.id = s.publisher_id WHERE p.publisher_name = 'Marvel Comics' AND c.colour <> 'No Colour' GROUP BY c.colour) SELECT eye_colour, hero_count, RANK() OVER (ORDER BY hero_count DESC) AS popularity_rank FROM colour_counts ORDER BY hero_count DESC, eye_colour",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 335,
+    "db_id": "superhero",
+    "question": "Between Marvel Comics and DC Comics, which publisher has more superheroes, and by how many?",
+    "evidence": "",
+    "SQL": "WITH counts AS ( SELECT SUM(CASE WHEN p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) AS marvel_count, SUM(CASE WHEN p.publisher_name = 'DC Comics' THEN 1 ELSE 0 END) AS dc_count FROM superhero AS s JOIN publisher AS p ON p.id = s.publisher_id ) SELECT CASE WHEN marvel_count > dc_count THEN 'Marvel Comics' WHEN dc_count > marvel_count THEN 'DC Comics' ELSE 'Tie' END, ABS(marvel_count - dc_count) FROM counts",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 337,
+    "db_id": "superhero",
+    "question": "Among all superheroes with recorded height from 150 through 180 cm, what percentage were published by Marvel Comics? Round to two decimals.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) FROM superhero AS s LEFT JOIN publisher AS p ON p.id = s.publisher_id WHERE s.height_cm BETWEEN 150 AND 180",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 338,
+    "db_id": "superhero",
+    "question": "What known full names belong to superheroes tied for the highest strength attribute value?",
+    "evidence": "",
+    "SQL": "SELECT DISTINCT s.full_name FROM superhero AS s JOIN hero_attribute AS ha ON ha.hero_id = s.id JOIN attribute AS a ON a.id = ha.attribute_id WHERE a.attribute_name = 'Strength' AND ha.attribute_value = ( SELECT MAX(ha2.attribute_value) FROM hero_attribute AS ha2 JOIN attribute AS a2 ON a2.id = ha2.attribute_id WHERE a2.attribute_name = 'Strength' ) AND s.full_name IS NOT NULL AND s.full_name <> '-' ORDER BY s.full_name ASC",
+    "difficulty": "moderate"
+  },
+  {
+    "question_id": 339,
+    "db_id": "superhero",
+    "question": "List superheroes whose known eye, hair and skin colours are all the same, along with any recorded publisher name.",
+    "evidence": "",
+    "SQL": "SELECT s.superhero_name, p.publisher_name FROM superhero AS s LEFT JOIN publisher AS p ON p.id = s.publisher_id JOIN colour AS c ON c.id = s.eye_colour_id WHERE s.eye_colour_id = s.hair_colour_id AND s.eye_colour_id = s.skin_colour_id AND c.colour <> 'No Colour'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 341,
+    "db_id": "superhero",
+    "question": "Among all female superheroes, what percentage were published by Marvel Comics? Round to two decimal places.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(100.0 * SUM(CASE WHEN p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2) FROM superhero AS s JOIN gender AS g ON s.gender_id = g.id LEFT JOIN publisher AS p ON s.publisher_id = p.id WHERE g.gender = 'Female'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 342,
+    "db_id": "superhero",
+    "question": "Which publisher has more superheroes, DC Comics or Marvel Comics, and by how many? Return Tie if their counts are equal.",
+    "evidence": "",
+    "SQL": "WITH counts AS (SELECT SUM(CASE WHEN p.publisher_name = 'DC Comics' THEN 1 ELSE 0 END) AS dc, SUM(CASE WHEN p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) AS marvel FROM superhero AS s JOIN publisher AS p ON p.id = s.publisher_id) SELECT CASE WHEN dc > marvel THEN 'DC Comics' WHEN marvel > dc THEN 'Marvel Comics' ELSE 'Tie' END, ABS(dc - marvel) FROM counts",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 343,
+    "db_id": "superhero",
+    "question": "I'm comparing Marvel and DC rosters and want to quantify how tall Marvel's roster is for characters whose abilities DC cannot match. What is the average height, in centimetres, of Marvel Comics characters who have at least one power that no DC Comics character has? Only characters with a measured height count.",
+    "evidence": "A \"power\" is any single ability listed for a character in the database.",
+    "SQL": "SELECT AVG(s.height_cm) AS average_height_cm FROM superhero AS s JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'Marvel Comics' AND s.height_cm > 0 AND EXISTS (SELECT 1 FROM hero_power AS hp WHERE hp.hero_id = s.id AND NOT EXISTS (SELECT 1 FROM hero_power AS hp2 JOIN superhero AS s2 ON s2.id = hp2.hero_id JOIN publisher AS p2 ON p2.id = s2.publisher_id WHERE p2.publisher_name = 'DC Comics' AND hp2.power_id = hp.power_id))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 344,
+    "db_id": "superhero",
+    "question": "For a segment on strength heroes, I want to know how many superpowers are held only by heroes who have Super Strength. A power counts as held only if at least one hero who has Super Strength holds it, and Super Strength itself should be included if it meets that condition. Just give me the count.",
+    "evidence": "Super Strength is a super power name.",
+    "SQL": "WITH strength_heroes AS (SELECT hp.hero_id FROM hero_power AS hp INNER JOIN superpower AS sp ON hp.power_id = sp.id WHERE sp.power_name = 'Super Strength') SELECT COUNT(*) AS power_count FROM superpower AS s WHERE EXISTS (SELECT 1 FROM hero_power AS hp WHERE hp.power_id = s.id AND hp.hero_id IN (SELECT hero_id FROM strength_heroes)) AND NOT EXISTS (SELECT 1 FROM hero_power AS hp2 WHERE hp2.power_id = s.id AND hp2.hero_id NOT IN (SELECT hero_id FROM strength_heroes))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 345,
+    "db_id": "superhero",
+    "question": "I'm setting a typical weight for a green-skinned creature class. Can you tell me the average weight in kg of the heroes with green skin? Count only heroes whose weight is known, and give me one number rounded to one decimal place.",
+    "evidence": "Green skin means the hero's skin colour is green.",
+    "SQL": "SELECT ROUND(AVG(T1.weight_kg), 1) AS average_weight_kg FROM superhero AS T1 INNER JOIN colour AS T2 ON T1.skin_colour_id = T2.id WHERE T2.colour = 'Green' AND T1.weight_kg > 0",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 346,
+    "db_id": "superhero",
+    "question": "I'm writing an article about heroes who fall outside the classic good-versus-evil divide. How many superheroes in the database have an alignment that is neither good nor bad? Please give me just that count. Note that this should cover all superheroes in the database.",
+    "evidence": "good: a superhero whose alignment is Good; bad: a superhero whose alignment is Bad; alignment: the moral category assigned to a superhero",
+    "SQL": "SELECT COUNT(*) AS neither_good_nor_bad FROM superhero AS s LEFT JOIN alignment AS a ON s.alignment_id = a.id WHERE a.alignment IS NULL OR a.alignment NOT IN ('Good', 'Bad')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 347,
+    "db_id": "superhero",
+    "question": "I'm building a fact box on Marvel heroes' civilian identities. Among Marvel Comics superheroes whose full name (their civilian identity, like 'Richard Milhouse Jones') is known, which superpower is the most common, and how many of those heroes have it? If several superpowers tie for most common, list all of them with their counts. Just give me the superpower name(s) and the counts.",
+    "evidence": "",
+    "SQL": "WITH pc AS (SELECT sp.power_name, COUNT(DISTINCT hp.hero_id) AS hero_count FROM hero_power hp JOIN superpower sp ON hp.power_id = sp.id JOIN superhero s ON hp.hero_id = s.id JOIN publisher p ON s.publisher_id = p.id WHERE p.publisher_name = 'Marvel Comics' AND s.full_name IS NOT NULL AND s.full_name <> '-' GROUP BY sp.power_name) SELECT power_name, hero_count FROM pc WHERE hero_count = (SELECT MAX(hero_count) FROM pc) ORDER BY power_name",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 348,
+    "db_id": "superhero",
+    "question": "I want to profile the cohort of heroes whose Intelligence score matches Abomination's Intelligence score. What is their average measured weight in kg? Please round the average to two decimals.",
+    "evidence": "Intelligence is one of the six attribute scores a hero has (Intelligence, Strength, Speed, Durability, Power, Combat)",
+    "SQL": "SELECT ROUND(AVG(CASE WHEN s.weight_kg > 0 THEN s.weight_kg END), 2) AS average_weight_kg FROM superhero s JOIN hero_attribute ha ON ha.hero_id = s.id JOIN attribute a ON a.id = ha.attribute_id WHERE a.attribute_name = 'Intelligence' AND ha.attribute_value = (SELECT abom_ha.attribute_value FROM superhero abom JOIN hero_attribute abom_ha ON abom_ha.hero_id = abom.id JOIN attribute abom_a ON abom_a.id = abom_ha.attribute_id WHERE abom.superhero_name = 'Abomination' AND abom_a.attribute_name = 'Intelligence')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 349,
+    "db_id": "superhero",
+    "question": "I'm putting together a trivia page profiling blue-haired heroes by their abilities. For each gender, male and female, how many blue-haired superheroes have at least ten listed powers? I need the count for both groups, and by 'at least ten' I mean ten or more.",
+    "evidence": "Listed powers: the superpowers recorded for a hero.",
+    "SQL": "SELECT g.gender AS gender, COUNT(s.id) AS superhero_count FROM gender g LEFT JOIN superhero s ON s.gender_id = g.id AND s.hair_colour_id = (SELECT id FROM colour WHERE colour = 'Blue') AND (SELECT COUNT(*) FROM hero_power hp WHERE hp.hero_id = s.id) >= 10 WHERE g.gender IN ('Male','Female') GROUP BY g.gender ORDER BY g.gender",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 352,
+    "db_id": "superhero",
+    "question": "How many characters published by A-Bomb's publisher have no race listed? I just need a single count. (By A-Bomb's publisher, I mean the publisher that publishes the character A-Bomb.)",
+    "evidence": "race: the character's race or group, e.g. Human, Alien, Mutant",
+    "SQL": "SELECT COUNT(*) AS character_count FROM superhero WHERE publisher_id = (SELECT publisher_id FROM superhero WHERE superhero_name = 'A-Bomb') AND (race_id IS NULL OR race_id = (SELECT id FROM race WHERE race = '-'))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 353,
+    "db_id": "superhero",
+    "question": "Hey, following up on my count of the God / Eternal heroes – among those who are male, what's the average number of superpowers per hero? Just give me the average rounded to two decimal places.",
+    "evidence": "A superpower is any power linked to a hero.",
+    "SQL": "WITH power_counts AS (SELECT s.id, (SELECT COUNT(*) FROM hero_power AS hp WHERE hp.hero_id = s.id) AS power_count FROM superhero AS s INNER JOIN race AS r ON s.race_id = r.id INNER JOIN gender AS g ON s.gender_id = g.id WHERE r.race = 'God / Eternal' AND g.gender = 'Male') SELECT ROUND(AVG(power_count), 2) AS average_superpowers FROM power_counts",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 354,
+    "db_id": "superhero",
+    "question": "For my cryokinesis page, I want to know how broad the power portfolios are around ice-powered heroes. Consider all heroes who share at least one superpower with a cryokinesis holder - including the cryokinesis holders themselves, since they share cryokinesis with each other. What is the average number of superpowers these heroes have, rounded to one decimal place? Please send back just that single number.",
+    "evidence": "Cryokinesis is the superpower to generate and control ice.",
+    "SQL": "WITH sharers AS (SELECT DISTINCT hp2.hero_id FROM hero_power hp1 JOIN hero_power hp2 ON hp2.power_id = hp1.power_id WHERE hp1.hero_id IN (SELECT hero_id FROM hero_power WHERE power_id = (SELECT id FROM superpower WHERE power_name = 'Cryokinesis'))), counts AS (SELECT hero_id, COUNT(*) AS cnt FROM hero_power WHERE hero_id IN (SELECT hero_id FROM sharers) GROUP BY hero_id) SELECT ROUND(AVG(cnt), 1) AS avg_superpower_count FROM counts",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 355,
+    "db_id": "superhero",
+    "question": "What is the average weight in kilograms of the DC Comics heroes whose eye colour is also shared by at least one Marvel Comics hero? Leave out any heroes whose weight is unknown, round the result to the nearest kilogram, and treat 'No Colour' as an eye colour like any other when matching between publishers. I just want that single number.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(AVG(CASE WHEN s.weight_kg > 0 THEN s.weight_kg END)) AS average_weight_kg FROM superhero AS s JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'DC Comics' AND s.eye_colour_id IN (SELECT s2.eye_colour_id FROM superhero AS s2 JOIN publisher AS p2 ON s2.publisher_id = p2.id WHERE p2.publisher_name = 'Marvel Comics')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 357,
+    "db_id": "superhero",
+    "question": "What is the average weight, in kg, of the heroes who belong to races in which no hero is female? Heroes whose weight is not recorded should not count toward the average. I just need that single value.",
+    "evidence": "female: the hero's gender is female",
+    "SQL": "SELECT AVG(T1.weight_kg) AS average_weight_kg FROM superhero AS T1 INNER JOIN race AS T2 ON T1.race_id = T2.id WHERE T1.weight_kg > 0 AND NOT EXISTS (SELECT 1 FROM superhero AS T3 INNER JOIN gender AS T4 ON T3.gender_id = T4.id WHERE T3.race_id = T2.id AND T4.gender = 'Female')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 359,
+    "db_id": "superhero",
+    "question": "For a licensing survey of non-DC heroic characters, I need a single total count of superheroes whose alignment is Good and who are not published by DC Comics. Just that one number, please.",
+    "evidence": "Good means the hero's alignment is Good; DC Comics means the publisher named DC Comics.",
+    "SQL": "SELECT COUNT(*) AS hero_count FROM superhero AS T1 INNER JOIN alignment AS T2 ON T1.alignment_id = T2.id WHERE T2.alignment = 'Good' AND NOT EXISTS (SELECT 1 FROM publisher AS T3 WHERE T3.id = T1.publisher_id AND T3.publisher_name = 'DC Comics')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 360,
+    "db_id": "superhero",
+    "question": "I'm comparing superhero body weights to typical human weights for an article. What is the average weight in kilograms of superheroes published by DC Comics, rounded to one decimal place, and how many DC Comics superheroes is that average based on? Only superheroes with a known weight should count toward the average, so the count should be the number of superheroes it's based on. DC Comics means the publisher named DC Comics.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(AVG(s.weight_kg), 1) AS avg_weight_kg, COUNT(*) AS hero_count FROM superhero s JOIN publisher p ON s.publisher_id = p.id WHERE p.publisher_name = 'DC Comics' AND s.weight_kg > 0",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 362,
+    "db_id": "superhero",
+    "question": "Which race is the most common among the superheroes published by the same publisher as the superhero whose full name is Charles Chandler? I'd like, for that publisher's superheroes only, the name of the most common race and the count of that publisher's superheroes of that race. Ignore any superhero with no race recorded. If several races tie for most common, list every tied race with its count.",
+    "evidence": "Race: the superhero's species or type, e.g. Human, Mutant, Alien.",
+    "SQL": "WITH counts AS (SELECT r.race AS race, COUNT(*) AS hero_count FROM superhero AS s INNER JOIN race AS r ON s.race_id = r.id WHERE s.publisher_id = (SELECT publisher_id FROM superhero WHERE full_name = 'Charles Chandler') AND r.race <> '-' GROUP BY r.id, r.race) SELECT race, hero_count FROM counts WHERE hero_count = (SELECT MAX(hero_count) FROM counts)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 363,
+    "db_id": "superhero",
+    "question": "What is the average weight in kg of the Female heroes in the database? Round it to two decimal places, and skip any heroes whose weight is unknown. I just need that single number.",
+    "evidence": "kg: kilograms",
+    "SQL": "SELECT ROUND(AVG(weight_kg), 2) AS average_weight_kg FROM superhero WHERE gender_id = (SELECT id FROM gender WHERE gender = 'Female') AND weight_kg > 0",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 364,
+    "db_id": "superhero",
+    "question": "I'm writing a power-profile feature on heroes with super speed or death touch. Can you give me one number: the average intelligence score of the superheroes who have either of those powers? Round it to one decimal place, and only count the heroes who actually have an intelligence score in the database.",
+    "evidence": "\"Super speed\" and \"death touch\" are superpower names as used in the database; \"intelligence\" is the hero attribute by that name.",
+    "SQL": "SELECT ROUND(AVG(v), 1) AS average_intelligence FROM (SELECT DISTINCT T1.id, T4.attribute_value AS v FROM superhero AS T1 INNER JOIN hero_power AS T2 ON T1.id = T2.hero_id INNER JOIN superpower AS T3 ON T2.power_id = T3.id INNER JOIN hero_attribute AS T4 ON T4.hero_id = T1.id INNER JOIN attribute AS T5 ON T4.attribute_id = T5.id WHERE T3.power_name IN ('Super Speed', 'Death Touch') AND T5.attribute_name = 'Intelligence')",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 367,
+    "db_id": "superhero",
+    "question": "I'm profiling publisher rosters and now want to look at the physical build of George Lucas's heroes. What is the average height of the heroes he created, in centimetres, and their average weight, in kilograms? Please round each average to one decimal place, and only include heroes whose height (for the height average) or weight (for the weight average) is actually known.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(AVG(CASE WHEN s.height_cm > 0 THEN s.height_cm END), 1) AS average_height_cm, ROUND(AVG(CASE WHEN s.weight_kg > 0 THEN s.weight_kg END), 1) AS average_weight_kg FROM superhero AS s INNER JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'George Lucas'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 368,
+    "db_id": "superhero",
+    "question": "I'd like to know how tall the heroes are who share at least one superpower with 3-D Man. Can you give me the average height in centimetres of those heroes, rounded to one decimal place? Please leave 3-D Man himself out of it, and don't count heroes whose height isn't known.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(AVG(s.height_cm), 1) AS avg_height_cm FROM superhero AS s WHERE s.height_cm > 0 AND s.id <> (SELECT id FROM superhero WHERE superhero_name = '3-D Man') AND s.id IN (SELECT hp2.hero_id FROM hero_power AS hp2 WHERE hp2.power_id IN (SELECT power_id FROM hero_power WHERE hero_id = (SELECT id FROM superhero WHERE superhero_name = '3-D Man')))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 370,
+    "db_id": "superhero",
+    "question": "I'm doing a physical-profile breakdown of the George Lucas catalogue. For the heroes published by George Lucas that have at least one superpower in the database, what is their average weight in kilograms, counting only the heroes whose weight is recorded? Please give me just that one number, rounded to two decimal places.",
+    "evidence": "George Lucas refers to the publisher name.",
+    "SQL": "SELECT ROUND(AVG(CASE WHEN s.weight_kg > 0 THEN s.weight_kg END), 2) AS avg_weight_kg FROM superhero AS s INNER JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'George Lucas' AND EXISTS (SELECT 1 FROM hero_power AS hp WHERE hp.hero_id = s.id)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 372,
+    "db_id": "superhero",
+    "question": "I'm picking powers for a lightweight male hero archetype. How many different superpowers are held by at least one male superhero who weighs under 70 kilograms? Heroes whose weight isn't recorded shouldn't count as weighing under 70.",
+    "evidence": "",
+    "SQL": "SELECT COUNT(DISTINCT hp.power_id) AS power_count FROM superhero AS s JOIN hero_power AS hp ON hp.hero_id = s.id JOIN superpower AS sp ON sp.id = hp.power_id JOIN gender AS g ON g.id = s.gender_id WHERE g.gender = 'Male' AND s.weight_kg > 0 AND s.weight_kg < 70;",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 373,
+    "db_id": "superhero",
+    "question": "I'm putting together a trivia fact box on tiny heroes. Could you tell me the hair colour of the shortest human superhero? Please treat heroes with no recorded height as unmeasured rather than as being the shortest. I just need the colour, nothing else.",
+    "evidence": "",
+    "SQL": "SELECT DISTINCT c.colour FROM superhero AS s INNER JOIN race AS r ON s.race_id = r.id INNER JOIN colour AS c ON s.hair_colour_id = c.id WHERE r.race = 'Human' AND s.height_cm = (SELECT MIN(x.height_cm) FROM superhero AS x INNER JOIN race AS y ON x.race_id = y.id WHERE y.race = 'Human' AND x.height_cm > 0)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 374,
+    "db_id": "superhero",
+    "question": "I want to know about the lightest superhero whose weight has actually been recorded. Among all heroes sharing that lightest weight, give me the largest number of superpowers any of them has. If such a hero has no powers, that counts as 0. Please return just that one number.",
+    "evidence": "A superpower is one power a hero has, identified by its name.",
+    "SQL": "SELECT MAX(cnt) AS power_count FROM (SELECT COUNT(hp.power_id) AS cnt FROM superhero AS h LEFT JOIN hero_power hp ON h.id = hp.hero_id WHERE h.weight_kg = (SELECT MIN(weight_kg) FROM superhero WHERE weight_kg > 0) GROUP BY h.id)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 375,
+    "db_id": "superhero",
+    "question": "I'm auditing identity info on our hero profile pages. How many neutral-alignment heroes have a known full name? Just give me the count.",
+    "evidence": "By \"full name\" I mean the hero's real-world identity name, not the superhero/costume name.",
+    "SQL": "SELECT COUNT(*) AS neutral_heroes_with_known_full_name FROM superhero AS T1 INNER JOIN alignment AS T2 ON T1.alignment_id = T2.id WHERE T2.alignment = 'Neutral' AND T1.full_name IS NOT NULL AND T1.full_name <> '-'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 376,
+    "db_id": "superhero",
+    "question": "I'm building a profile page crediting the fastest characters. Among all superheroes that share the top Speed attribute value (everyone tied at the highest Speed value counts), can you list the ones whose real name is known? For each, I need the superhero name and the full name — the civilian identity behind the mask — and nothing else. Please leave out anyone whose real name isn't identifiable.",
+    "evidence": "",
+    "SQL": "SELECT s.superhero_name, s.full_name FROM superhero AS s JOIN hero_attribute AS h ON h.hero_id = s.id JOIN attribute AS a ON a.id = h.attribute_id WHERE a.attribute_name = 'Speed' AND h.attribute_value = ( SELECT MAX(h2.attribute_value) FROM hero_attribute AS h2 JOIN attribute AS a2 ON a2.id = h2.attribute_id WHERE a2.attribute_name = 'Speed') AND s.full_name IS NOT NULL AND s.full_name <> '-' ORDER BY s.superhero_name",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 377,
+    "db_id": "superhero",
+    "question": "I'm looking at how designers pair hair and eye colours. For every eye colour that appears on at least one brown-haired hero, how many heroes have that eye colour while their hair is NOT brown? Just give me each eye colour and that count, listing the eye colour with the highest count first. If two eye colours have the same count, the one whose name comes first alphabetically should come first.",
+    "evidence": "By a brown-haired hero I mean a hero whose hair colour is Brown.",
+    "SQL": "WITH cohort AS (SELECT DISTINCT s.eye_colour_id AS eid FROM superhero AS s INNER JOIN colour AS h ON s.hair_colour_id = h.id WHERE h.colour = 'Brown') SELECT c.colour AS eye_colour, COUNT(CASE WHEN h.colour <> 'Brown' THEN 1 END) AS heroes FROM cohort AS t INNER JOIN colour AS c ON c.id = t.eid LEFT JOIN superhero AS s ON s.eye_colour_id = t.eid LEFT JOIN colour AS h ON h.id = s.hair_colour_id GROUP BY c.colour ORDER BY heroes DESC, eye_colour",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 378,
+    "db_id": "superhero",
+    "question": "I'm preparing a report on Marvel's roster and want to gauge how heroic their catalogued heroes are. Among Marvel Comics superheroes whose civilian full name is documented, what percentage are good? Please give me just that single percentage, rounded to two decimal places. Note: the percentage should be taken over all Marvel Comics superheroes with a known full name - those whose moral alignment is unknown still count toward the total, just not as good.",
+    "evidence": "Good refers to alignment = 'Good'. A full name means the hero's real-world civilian identity, i.e. an actual person's name such as 'Charles Chandler' or 'Richard Milhouse Jones'.",
+    "SQL": "SELECT ROUND(CAST(SUM(CASE WHEN T3.alignment = 'Good' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(*), 2) AS percentage FROM superhero AS T1 INNER JOIN publisher AS T2 ON T1.publisher_id = T2.id LEFT JOIN alignment AS T3 ON T1.alignment_id = T3.id WHERE T2.publisher_name = 'Marvel Comics' AND T1.full_name IS NOT NULL AND T1.full_name <> '-'",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 379,
+    "db_id": "superhero",
+    "question": "What percentage of Marvel Comics superheroes with a recorded superpower are classified as good? Round the percentage to two decimal places, and give me just that single value.",
+    "evidence": "Good means alignment 'Good'; superpower refers to a hero's recorded power.",
+    "SQL": "SELECT ROUND(CAST(SUM(CASE WHEN a.alignment = 'Good' THEN 1 ELSE 0 END) AS REAL) * 100 / COUNT(*), 2) AS good_percentage FROM superhero s JOIN publisher p ON s.publisher_id = p.id LEFT JOIN alignment a ON s.alignment_id = a.id WHERE p.publisher_name = 'Marvel Comics' AND EXISTS (SELECT 1 FROM hero_power hp WHERE hp.hero_id = s.id)",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 380,
+    "db_id": "superhero",
+    "question": "I'm comparing the builds of heroes whose power sets overlap with 3-D Man's. What is the average weight in kg of the heroes other than 3-D Man that share at least one superpower with him? Please round it to two decimal places, leave out any heroes whose weight isn't recorded, and return just that single number.",
+    "evidence": "",
+    "SQL": "SELECT ROUND(AVG(weight_kg), 2) AS average_weight_kg FROM superhero WHERE superhero_name <> '3-D Man' AND weight_kg > 0 AND id IN (SELECT hero_id FROM hero_power WHERE power_id IN (SELECT power_id FROM hero_power WHERE hero_id = (SELECT id FROM superhero WHERE superhero_name = '3-D Man')))",
+    "difficulty": "challenging"
+  },
+  {
+    "question_id": 381,
+    "db_id": "superhero",
+    "question": "Among superheroes whose weight is not recorded, how many more have the 'No Colour' eye category than have blue eyes? I want a single whole number: the count of 'No Colour' eyes minus the count of blue eyes in that group - it can be negative if blue is more common. Please give me just that one number, with no other results or breakdowns.",
+    "evidence": "'No Colour' is an eye category meaning the hero's eye colour is unspecified.",
+    "SQL": "SELECT SUM(CASE WHEN co.colour = 'No Colour' THEN 1 ELSE 0 END) - SUM(CASE WHEN co.colour = 'Blue' THEN 1 ELSE 0 END) AS diff FROM superhero AS s JOIN colour AS co ON co.id = s.eye_colour_id WHERE s.weight_kg = 0 OR s.weight_kg IS NULL",
+    "difficulty": "challenging"
+  }
+]

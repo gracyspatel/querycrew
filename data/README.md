@@ -56,7 +56,7 @@ data/raw/
   dev_tables.json             schema metadata for all 11 databases
   dev_databases/<db>/<db>.sqlite
   dev_databases/<db>/database_description/*.csv   column descriptions
-data/splits/                  practice.json, test.json (T1.4, committed)
+data/splits/                  practice.json, test.json (T1.4, committed; built by eval/make_splits.py, checksums in docs/EVAL.md §3)
 ```
 
 QueryCrew uses 3 of the 11 databases: `student_club`, `superhero` and `california_schools` (DECISIONS.md). Always open them read-only (`mode=ro`).
