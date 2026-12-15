@@ -127,6 +127,8 @@ Every LLM agent:
   - `row_count`
   - `preview`: the first 🟡 20 rows, formatted for the LLM
   - `truncated`: true or false
+  - Added in T2.2: `exec_error` (text, or None), `error_kind` (`rejected` / `timeout` / `sql_error` / `missing_db`, so code can branch without parsing text) and `elapsed_s`.
+- **Implementation (T2.2, `src/querycrew/executor.py`):** three independent safety layers: the SELECT/WITH keyword check (ignores leading comments), `mode=ro`, and `PRAGMA query_only = ON`. Python's `sqlite3` also refuses a second statement in one call. The timeout uses SQLite's progress handler, which checks the clock every 1,000 VM steps and aborts the query. Preview cells longer than 100 characters are cut in the preview only.
 - **Full rows vs. preview:** the scorer uses the full `rows`, while the LLM agents only see `preview`. This keeps prompts small.
 - **Errors:** caught and returned as text in `exec_error`. The Executor never crashes the graph.
 

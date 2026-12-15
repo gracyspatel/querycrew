@@ -3,7 +3,7 @@
 This file records every project-level decision: what was chosen, why, what else was considered, and what is still open.
 It is the source of truth for the coding agent. If code and this file disagree, this file wins until it is updated.
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-15
 **Owner:** Grace Patel
 
 **Status labels**
@@ -201,6 +201,7 @@ Hints: see D13.
 - Which SQL is scored: the last SQL that executed without error; none executed = incorrect.
 - Randomness settings (changed 2026-12-03, see "Randomness" below).
 - Executor limits: 10-second query timeout, 20-row preview for the LLM agents.
+- **Gold query timeout (added 2026-12-15):** when the scorer runs **gold** SQL, it uses a longer timeout of **30 s** (BIRD's value). Agent queries keep 10 s. *Why:* in T1.5, one test gold query took ~7.6 s, so under load a 10 s limit could make the reference answer itself fail. *Considered:* 10 s for everything (risky for that query), or 30 s for everything (slower runaway agent queries).
 
 **Randomness ✅ (changed 2026-12-03):**
 - **Was:** temperature 0 for all LLM calls.
@@ -256,6 +257,7 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-15 | D10: the scorer runs gold SQL with a 30 s timeout; agent queries keep 10 s (one gold query takes ~7.6 s, found in T1.5). T2.2 (Executor) was built before T1.5, so the gold check uses the real Executor. |
 | 2026-12-03 | T1.3 findings. D6: the 2026 Mini-Dev release is used; the 3 databases are kept (136 questions); results are reported by database instead of by difficulty, since 92% of questions are "challenging". D10: the scoring rule now matches BIRD's strict EX (no float rounding; float near-misses logged as a diagnostic). D4: `num_ctx` 16,384 confirmed. D7 verified. |
 | 2026-12-03 | D10 changed: "temperature 0 for all calls" replaced. Haiku 5.5 rejects temperature settings, so local models use temperature 0, and Haiku uses default sampling with thinking off and a fixed effort level. Non-repeatability of a single Haiku run added as a limitation. D4 cost estimate now notes it assumes thinking off. |
 | 2026-12-03 | D4: local development model set to `qwen2.5-coder:14b` via the `ollama` Python package; `devstral-small-2:24b` kept as a backup; `num_ctx` 16,384 proposed. |

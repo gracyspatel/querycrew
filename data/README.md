@@ -57,6 +57,7 @@ data/raw/
   dev_databases/<db>/<db>.sqlite
   dev_databases/<db>/database_description/*.csv   column descriptions
 data/splits/                  practice.json, test.json (T1.4, committed; built by eval/make_splits.py, checksums in docs/EVAL.md §3)
+data/gold_check.json          T1.5 gold SQL check: status per question; any question not "ok" is excluded
 ```
 
 QueryCrew uses 3 of the 11 databases: `student_club`, `superhero` and `california_schools` (DECISIONS.md). Always open them read-only (`mode=ro`).

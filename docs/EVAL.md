@@ -106,6 +106,10 @@ Check: `shasum -a 256 data/splits/test.json` must print the value above.
    - Run every gold query in `practice` and `test` through the Executor (read-only).
    - Log any that error, time out, or return different results on two runs. These get excluded.
    - This check only *runs* gold SQL; nobody reads the test questions.
+   - **Done 2026-12-15 (T1.5)** with `eval/check_gold.py`, using the T2.2 Executor (10 s timeout, 2 runs each). The results are in `data/gold_check.json`: IDs, statuses, error types, row counts and timings only.
+     - **All 130 OK, 0 excluded.** Practice 30/30, test 100/100. No gold query returned 0 rows.
+     - Results were compared between runs as a set of rows (the scorer's rule).
+     - ⚠️ **Slow gold query:** question 40 (test, `california_schools`) takes ~7.6 s in every run (6 timings, 7.5–7.8 s), which is 76% of the 10 s timeout. All others take ≤ 0.22 s. Resolved: the scorer runs gold queries with a 30 s timeout (DECISIONS D10).
 3. **Development loop:** iterate on prompts and code using `practice` only.
 4. **Freeze.** Commit, then tag the repo (🟡 `eval-freeze`). This fixes the prompts, config, model name and code. No changes after this point.
 5. **Final run:** run A, B and C on `test`, once each, with the frozen tag.
@@ -127,7 +131,7 @@ If a bug is found after step 5, fix it, re-tag, and **re-run all three setups**.
   - *Diagnostic only:* the scorer also flags a **float near-miss**, i.e. results that would match if floats were rounded to 4 decimal places. The count is reported, but it never changes a score.
 - **NULL equals NULL** (Python `None == None`), as in BIRD.
 - **Ties:** the BIRD site notes that for `ORDER BY … LIMIT 1` questions with ties, both tie-aware and non-tie-aware queries are considered valid. v1 accepts a prediction if it matches the gold result. Tie cases noticed during failure analysis are reviewed by hand and reported.
-- **Timeout difference from BIRD:** BIRD allows 30 seconds per query; our Executor allows 10 (DESIGN §4). Our databases are small (under 12 MB), and any gold query that times out is excluded in T1.5 and logged.
+- **Timeouts:** BIRD allows 30 seconds per query. Our agent queries get 10 s (DESIGN §4), but the scorer runs **gold** queries with 30 s (DECISIONS D10, 2026-12-15), because one gold query takes ~7.6 s (§4, step 2). Any gold query that failed in T1.5 would be excluded; none did.
 
 Each question gets one record:
 

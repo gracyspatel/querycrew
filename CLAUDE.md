@@ -115,6 +115,7 @@ Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH
 - Activate the venv (in a terminal): `source .venv/bin/activate`
 - Run tests: `.venv/bin/pytest`
 - Build the practice/test splits (already done; reruns are safe and must reproduce the checksums in `docs/EVAL.md` §3): `.venv/bin/python eval/make_splits.py`
+- Check that every gold query runs (T1.5; writes `data/gold_check.json`, prints counts and IDs only): `.venv/bin/python eval/check_gold.py`
 - Run one question: TBD (Stage 2)
 - Run evaluation on practice set: TBD (Stage 2)
 - Launch demo: TBD (Stage 7)

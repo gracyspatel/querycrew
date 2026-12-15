@@ -70,7 +70,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Save to `data/splits/`.
   - Record the checksum of `test.json`.
   - **Done when:** the split files exist, the mix of database and difficulty is similar in both, and the checksum is recorded.
-- [ ] **T1.5 Gold SQL sanity check** (EVAL §4, step 2).
+- [x] **T1.5 Gold SQL sanity check** (EVAL §4, step 2). *Done after T2.2 (order swapped 2026-12-15, so the check runs through the real Executor).*
   - Run all gold queries read-only, twice.
   - Log any that error, time out or give different results, and exclude them.
   - **Done when:** the exclusion log exists, and the agent has not printed or opened any test questions.
@@ -88,7 +88,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Log every call (role, provider, tokens, cost, latency). Local calls cost $0.
   - Include a fake LLM for tests.
   - **Done when:** unit tests pass with the fake, **one** real local call works and is logged, and **one** real Claude call works and is logged (needs the $5 credit).
-- [ ] **T2.2 Executor** (DESIGN §4).
+- [x] **T2.2 Executor** (DESIGN §4). *Built before T1.5 (2026-12-15).*
   - Read-only connection, single-SELECT check, timeout.
   - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.
   - **Done when:** tests show that a write statement (e.g. `DELETE`) is rejected, a bad query returns an error without crashing, and the timeout works.
