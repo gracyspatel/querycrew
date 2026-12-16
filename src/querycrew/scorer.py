@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-from querycrew.executor import DEFAULT_TIMEOUT_S, execute
+from querycrew.executor import DEFAULT_TIMEOUT_S, ExecResult, execute
 from querycrew.state import Attempt
 
 GOLD_TIMEOUT_S = 30.0  # DECISIONS D10 (2026-12-15): gold SQL gets BIRD's 30 s
@@ -63,6 +63,15 @@ def pick_scored_sql(history: list[Attempt]) -> str | None:
     return None
 
 
+def run_gold(gold_sql: str, db_path: str | Path, timeout_s: float = GOLD_TIMEOUT_S) -> ExecResult:
+    """Run a gold query once. Raises GoldQueryError (with no SQL or SQLite error text,
+    so a test-set query is never printed) if it fails."""
+    gold = execute(gold_sql, db_path, timeout_s=timeout_s)
+    if not gold.ok:
+        raise GoldQueryError(f"Gold query failed ({gold.error_kind}) on {Path(db_path).name}.")
+    return gold
+
+
 def score(
     pred_sql: str | None,
     gold_sql: str,
@@ -72,17 +81,20 @@ def score(
 ) -> ScoreResult:
     """Score one prediction against the gold SQL on the same database.
 
-    A missing prediction (no attempt ran) is incorrect. A failing *gold* query
-    raises GoldQueryError. Its message has no SQL or SQLite error text, so a
-    test-set query is never printed.
+    A missing prediction (no attempt ran) is incorrect. A failing gold query raises
+    GoldQueryError.
     """
     if pred_sql is None:
         return ScoreResult(correct=False, pred_error="No SQL executed without error.")
+    gold = run_gold(gold_sql, db_path, gold_timeout_s)
+    return score_against(pred_sql, gold, db_path, pred_timeout_s)
 
-    gold = execute(gold_sql, db_path, timeout_s=gold_timeout_s)
-    if not gold.ok:
-        raise GoldQueryError(f"Gold query failed ({gold.error_kind}) on {Path(db_path).name}.")
 
+def score_against(
+    pred_sql: str, gold: ExecResult, db_path: str | Path, pred_timeout_s: float = DEFAULT_TIMEOUT_S
+) -> ScoreResult:
+    """Score one prediction against an already-computed gold result.
+    Lets the runner execute the gold query once and score several attempts against it."""
     pred = execute(pred_sql, db_path, timeout_s=pred_timeout_s)
     if not pred.ok:
         return ScoreResult(correct=False, pred_error=pred.exec_error, gold_row_count=gold.row_count)

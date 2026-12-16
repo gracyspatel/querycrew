@@ -186,6 +186,10 @@ Routing functions are pure, meaning they only look at the state, and each one is
 | C. Full crew | Planner → Writer → Executor → Reviewer, retry loop → Explainer → END | Yes | The SQL, its result and `final_answer` |
 
 - Setups are built by one function in `setups.py`. Nodes are shared, and only the wiring differs.
+- **Implementation (T2.5):** every graph ends in a shared **`finish`** node, which sets `status`. LangGraph routing functions can only pick the next node, so a node has to write the status. Rules: keep `failed`; the last attempt ran and was not rejected → `answered`; otherwise → `gave_up`.
+  - `route_after_writer` sends a Writer hard failure straight to `finish`, so the Executor never gets a missing query.
+  - Setup A today: `sql_writer → executor → finish → END`, with `max_attempts = 1`.
+  - `run_question()` in `setups.py` runs one question and returns the final state plus every node's update in order. The eval runner and the Gradio app both use it.
 - The LLM, prompts, `schema_text`, `hint` and config are identical across setups.
 
 **Which SQL gets scored (🟡):** the **last SQL that executed without error**. If no attempt executed, the question counts as incorrect. A Reviewer approval is *not* required for scoring. This lets the evaluation measure Reviewer mistakes separately.
@@ -215,6 +219,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
   - **`schema`:** asks for JSON matching a JSON schema (Ollama `format`; Claude structured outputs). Agents still validate the result with Pydantic.
   - **Logging:** metadata only. Prompt and answer text are never logged.
 - **Traces:** each run saves `eval/results/traces/<run_id>.json` with the full final state and the history.
+  - *Implementation (T2.5):* `{"steps": [{node: update}, ...], "final_state": {...}}`. Result rows are capped at the preview size (20), plus the full `row_count`, to keep traces small; the scorer never reads traces. The folder is gitignored.
 
 ---
 

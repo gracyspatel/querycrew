@@ -117,8 +117,9 @@ Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH
 - Build the practice/test splits (already done; reruns are safe and must reproduce the checksums in `docs/EVAL.md` §3): `.venv/bin/python eval/make_splits.py`
 - Check that every gold query runs (T1.5; writes `data/gold_check.json`, prints counts and IDs only): `.venv/bin/python eval/check_gold.py`
 - Try the SQL Writer alone on the first N practice questions (prints SQL and scores; practice only): `.venv/bin/python eval/try_sql_writer.py --n 3`
-- Run one question: TBD (Stage 2)
-- Run evaluation on practice set: TBD (Stage 2)
+- Run evaluation on the practice set (writes `eval/results/<setup>_practice_<time>.jsonl`, a `_summary.json` and traces): `.venv/bin/python eval/run_eval.py --setup A --split practice` (add `--limit N` for a quick check)
+- Final run on the test set: only when Grace says "final run": `.venv/bin/python eval/run_eval.py --setup A --split test --final-run` (refused without the flag)
+- Run one question from code: `querycrew.setups.run_question(question, setup, llm, cfg)`
 - Launch demo: TBD (Stage 7)
 
 ## Definition of done (for any task)

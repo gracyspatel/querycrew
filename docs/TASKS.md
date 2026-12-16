@@ -102,10 +102,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Structured output, validated.
   - **Done when:** it works on 3 practice questions, run through the fake LLM and then the real one.
   - *Done 2026-12-16:* FakeLLM tests pass; Ollama run on practice questions 0, 9 and 10 works end to end (`eval/try_sql_writer.py`): 0/3 correct (one float near-miss, one value-format mismatch, one INNER vs LEFT JOIN). No tuning yet: that is T4.4.
-- [ ] **T2.5 Setup A graph and eval runner.**
+- [x] **T2.5 Setup A graph and eval runner.**
   - Graph: Writer → Executor → END.
   - `eval/run_eval.py` runs a setup on a split and writes per-question records (EVAL §5).
   - **Done when:** a run on practice produces a results file and a summary.
+  - *Done 2026-12-16:* Setup A on 5 practice questions with Ollama gave a results file, a summary and 5 traces (0/5 correct; not tuned). The test split is refused without `--final-run`.
 - [ ] **T2.6 Baseline run.**
   - Run Setup A on all 30 practice questions, with the local model.
   - Record tokens per question, so the Haiku cost can be estimated (real Haiku cost is measured in T4.4).

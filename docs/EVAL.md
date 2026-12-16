@@ -113,6 +113,7 @@ Check: `shasum -a 256 data/splits/test.json` must print the value above.
 3. **Development loop:** iterate on prompts and code using `practice` only.
 4. **Freeze.** Commit, then tag the repo (🟡 `eval-freeze`). This fixes the prompts, config, model name and code. No changes after this point.
 5. **Final run:** run A, B and C on `test`, once each, with the frozen tag.
+   - *Enforced in code (T2.5):* `eval/run_eval.py --split test` refuses to run without `--final-run`, and on `test` it prints only the summary, never per-question content.
 6. **Analysis:** compute the metrics (§6) and do the failure analysis (§8).
 7. **Report:** fill in the results tables (§7) and write the findings in the README.
 
@@ -137,12 +138,16 @@ If a bug is found after step 5, fix it, re-tag, and **re-run all three setups**.
 Each question gets one record:
 
 ```
-question_id, db_id, difficulty, setup, correct (bool), status, attempts,
-final_sql, exec_error, float_near_miss, reviewer_verdicts[], n_llm_calls, input_tokens,
-output_tokens, cost_usd, latency_s
+question_id, db_id, difficulty, setup, split, run_id, provider, model, correct (bool),
+status, attempts, final_sql, exec_error, error, float_near_miss, reviewer_verdicts[],
+attempt_sqls[], attempt_correct[], n_llm_calls, input_tokens, output_tokens, cost_usd, latency_s
 ```
 
-The records are saved to `eval/results/<setup>_<split>_<timestamp>.jsonl`.
+- **Added in T2.5 (2026-12-16):** `attempt_sqls` and `attempt_correct` (each executed attempt scored against the gold result; `null` = did not execute). §6.3–6.4 (rescue/break rates, the Reviewer 2×2 table) need per-attempt correctness, not just the final answer. Also `split`, `run_id`, `provider`, `model` and `error` (why a run failed).
+- Records never contain the question text. `latency_s` is the pipeline's time only, without scoring.
+- The gold query runs **once per question**, and every attempt is scored against that result.
+
+The records are saved to `eval/results/<setup>_<split>_<timestamp>.jsonl`, appended as each question finishes. A summary (§6.1–6.2) is saved next to it as `<same name>_summary.json`. Only result files that are reported (T2.6, the pre-freeze check, the final run) are committed; scratch runs are not.
 
 ---
 
