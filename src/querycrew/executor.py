@@ -75,7 +75,7 @@ def format_preview(columns: list[str], rows: list[tuple[Any, ...]], max_rows: in
     return "\n".join(lines)
 
 
-def _connect_read_only(db_path: Path) -> sqlite3.Connection:
+def connect_read_only(db_path: Path) -> sqlite3.Connection:
     """Open an existing SQLite file read-only (raises sqlite3.Error on failure)."""
     uri = db_path.resolve().as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
@@ -114,7 +114,7 @@ def execute(
 
     conn = None
     try:
-        conn = _connect_read_only(db_path)
+        conn = connect_read_only(db_path)
         conn.set_progress_handler(past_deadline, _PROGRESS_STEPS)
         cursor = conn.execute(sql)
         rows = cursor.fetchall()  # rows are produced (and timed) here, not only in execute()

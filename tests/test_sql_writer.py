@@ -1,0 +1,150 @@
+"""SQL Writer tests (T2.4). FakeLLM only: no real model, no BIRD data."""
+
+import json
+
+import pytest
+
+from querycrew.agents.sql_writer import OUTPUT_SCHEMA, build_prompt, make_sql_writer, parse_output
+from querycrew.llm import FakeLLM, LLMError
+from querycrew.state import Attempt, Plan
+
+SCHEMA = "CREATE TABLE member (id INTEGER, name TEXT, spent REAL);"
+
+
+def base_state(**extra):
+    state = {"question": "How many members?", "schema_text": SCHEMA, "hint": None,
+             "attempt": 0, "history": [], "llm_calls": []}
+    state.update(extra)
+    return state
+
+
+def reply(sql):
+    return json.dumps({"sql": sql})
+
+
+# --- Prompt: one template for every setup -----------------------------------------------
+
+
+def test_setup_a_prompt_has_only_schema_and_question():
+    system, user = build_prompt(base_state())
+    assert "single read-only query" in system
+    assert SCHEMA in user and "Question: How many members?" in user
+    for absent in ("Hint:", "Plan to follow", "Earlier attempts", "last attempt had this problem"):
+        assert absent not in user
+
+
+def test_hint_included_when_present():
+    _, user = build_prompt(base_state(hint="spent refers to total spending"))
+    assert "Hint: spent refers to total spending" in user
+    assert user.index("Hint:") < user.index("Question:")
+
+
+def test_plan_section_for_setup_c():
+    plan = Plan(interpretation="Count all members", tables=["member"],
+                steps=["count rows"], assumptions=["every row is a member"])
+    _, user = build_prompt(base_state(plan=plan))
+    assert "Plan to follow" in user and "1. count rows" in user
+    assert "every row is a member" in user
+
+
+def test_history_and_fix_after_rejection():
+    history = [Attempt(attempt=1, sql="SELECT * FROM member", row_count=3,
+                       verdict="reject", feedback="Return a count, not rows.")]
+    _, user = build_prompt(base_state(attempt=1, history=history))
+    assert "Attempt 1:\nSELECT * FROM member" in user
+    assert "reviewer rejected it: Return a count, not rows." in user
+    assert "last attempt had this problem: Return a count, not rows." in user
+
+
+def test_fix_uses_latest_attempt_not_stale_state():
+    history = [
+        Attempt(attempt=1, sql="SELECT x", row_count=1, verdict="reject", feedback="old feedback"),
+        Attempt(attempt=2, sql="SELECT bad", exec_error="no such column: bad"),
+    ]
+    _, user = build_prompt(base_state(attempt=2, history=history, review_feedback="old feedback"))
+    assert "last attempt had this problem: database error: no such column: bad" in user
+
+
+def test_template_is_identical_across_setups():
+    # Same data -> same prompt, whichever setup runs it (fairness rule, DESIGN §3.2).
+    a = build_prompt(base_state(setup="A"))
+    c = build_prompt(base_state(setup="C"))
+    assert a == c
+
+
+# --- Output parsing ---------------------------------------------------------------------
+
+
+def test_output_schema_is_strict_for_claude():
+    assert OUTPUT_SCHEMA["additionalProperties"] is False
+    assert OUTPUT_SCHEMA["required"] == ["sql"]
+    assert "description" not in OUTPUT_SCHEMA  # no code notes leak into what the model sees
+
+
+@pytest.mark.parametrize(
+    "text, sql",
+    [
+        ('{"sql": "SELECT 1"}', "SELECT 1"),
+        ('{"sql": "  SELECT 1\\n"}', "SELECT 1"),
+        ('{"sql": "```sql\\nSELECT 1\\n```"}', "SELECT 1"),
+        ('```json\n{"sql": "SELECT 1"}\n```', "SELECT 1"),
+    ],
+)
+def test_parse_cleans_harmless_noise(text, sql):
+    assert parse_output(text).sql == sql
+
+
+@pytest.mark.parametrize("text", ["SELECT 1", '{"query": "SELECT 1"}', '{"sql": "   "}', "[]"])
+def test_parse_rejects_unusable_replies(text):
+    with pytest.raises(ValueError):
+        parse_output(text)
+
+
+# --- Node ----------------------------------------------------------------------------------
+
+
+def test_node_returns_only_changed_fields():
+    node = make_sql_writer(FakeLLM([reply("SELECT COUNT(*) FROM member")]))
+    update = node(base_state())
+    assert set(update) == {"sql", "attempt", "history", "llm_calls"}
+    assert update["sql"] == "SELECT COUNT(*) FROM member"
+    assert update["attempt"] == 1
+    assert update["history"] == [Attempt(attempt=1, sql="SELECT COUNT(*) FROM member")]
+    assert len(update["llm_calls"]) == 1
+
+
+def test_node_sends_schema_to_llm():
+    llm = FakeLLM([reply("SELECT 1")])
+    make_sql_writer(llm)(base_state())
+    assert llm.calls[0].role == "sql_writer" and llm.calls[0].schema == OUTPUT_SCHEMA
+
+
+def test_second_attempt_numbering():
+    history = [Attempt(attempt=1, sql="SELECT bad", exec_error="no such column")]
+    update = make_sql_writer(FakeLLM([reply("SELECT 2")]))(base_state(attempt=1, history=history))
+    assert update["attempt"] == 2 and update["history"][0].attempt == 2
+
+
+def test_invalid_output_is_re_asked_once_with_the_reason():
+    llm = FakeLLM(["not json", reply("SELECT 1")])
+    update = make_sql_writer(llm)(base_state())
+    assert update["sql"] == "SELECT 1"
+    assert len(update["llm_calls"]) == 2  # both calls logged
+    assert "could not be used: the reply was not valid JSON" in llm.calls[1].prompt
+
+
+def test_invalid_output_twice_fails_the_run():
+    llm = FakeLLM(["nope", '{"sql": ""}'])
+    update = make_sql_writer(llm)(base_state())
+    assert update["status"] == "failed"
+    assert "invalid output twice" in update["error"]
+    assert len(update["llm_calls"]) == 2 and "sql" not in update
+
+
+def test_llm_failure_fails_the_run():
+    class Broken:
+        def complete(self, *args, **kwargs):
+            raise LLMError("Ollama call failed after 3 tries")
+
+    update = make_sql_writer(Broken())(base_state())
+    assert update["status"] == "failed" and "Ollama call failed" in update["error"]

@@ -97,10 +97,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Define the typed state.
   - The scorer compares a predicted result against the gold result.
   - **Done when:** scorer tests cover row order, duplicate rows, column names, exact float comparison (plus the near-miss flag) and NULLs.
-- [ ] **T2.4 SQL Writer.**
+- [x] **T2.4 SQL Writer.**
   - Prompt file plus node, using the **shared template** (DESIGN §3.2).
   - Structured output, validated.
   - **Done when:** it works on 3 practice questions, run through the fake LLM and then the real one.
+  - *Done 2026-12-16:* FakeLLM tests pass; Ollama run on practice questions 0, 9 and 10 works end to end (`eval/try_sql_writer.py`): 0/3 correct (one float near-miss, one value-format mismatch, one INNER vs LEFT JOIN). No tuning yet: that is T4.4.
 - [ ] **T2.5 Setup A graph and eval runner.**
   - Graph: Writer → Executor → END.
   - `eval/run_eval.py` runs a setup on a split and writes per-question records (EVAL §5).

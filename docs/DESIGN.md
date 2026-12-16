@@ -53,6 +53,7 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 | `history` | list[Attempt] | Writer, Executor, Reviewer | Writer, trace | Every attempt: SQL, error or result summary, verdict, feedback |
 | `final_answer` | str \| None | Explainer | UI, trace | Plain-English answer |
 | `status` | `"running" \| "answered" \| "gave_up" \| "failed"` | graph / Explainer | UI, scorer | How the run ended |
+| `error` | str \| None | any node on a hard failure | UI, trace, eval | Why the run failed, when `status = "failed"` (§6). Added 2026-12-16 (T2.4). |
 | `llm_calls` | list[CallLog] | `llm.py` | eval | Per call: role, model, input/output tokens, cost, latency |
 
 **Rules**
@@ -140,6 +141,8 @@ Every LLM agent:
 
 - **`schema_text`:** the `CREATE TABLE` statements for the database (table names, columns, types, keys). It is identical for every setup.
 - **No sample rows in v1.** Schema exploration is listed as a future goal.
+- **Implementation (T2.4, `src/querycrew/schema.py`):** the database's own `CREATE TABLE` statements from `sqlite_master`, unchanged, in stored order, read through a read-only connection. Internal `sqlite_*` tables and indexes are left out.
+- **Kept plain for now (decided 2026-12-16):** BIRD also ships column descriptions (`database_description/*.csv`). Adding them is a T4.4 option, tested on practice only. If adopted, it applies to every setup.
 - **Long schemas:** if a schema is very long, prefer BIRD databases with smaller schemas (DECISIONS D6) rather than trimming schemas differently per setup.
 
 ---

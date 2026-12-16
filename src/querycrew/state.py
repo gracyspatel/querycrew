@@ -103,4 +103,5 @@ class QueryState(TypedDict, total=False):
     history: Annotated[list[Attempt], merge_history]
     final_answer: str | None
     status: Status
+    error: str | None  # why the run failed, when status == "failed" (DESIGN §6)
     llm_calls: Annotated[list[CallLog], operator.add]  # append-only
