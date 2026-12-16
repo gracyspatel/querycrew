@@ -191,18 +191,26 @@ Routing functions are pure, meaning they only look at the state, and each one is
 
 ## 8. Config, logging, traces 🟡
 
-**Config** (one file or environment variables; never hard-coded in node logic):
+**Config** (built in T2.1: `src/querycrew/config.py` loads `.env` into a read-only `Config`; never hard-coded in node logic; invalid values fail at startup):
 
-| Setting | Proposed value |
+| Setting (env var) | Value |
 |---|---|
-| `MODEL` | from DECISIONS D4 |
-| `TEMPERATURE` | 0 (low randomness) |
+| `LLM_PROVIDER` | `ollama` (development), `anthropic` (reported runs) or `fake` (tests) |
+| `OLLAMA_MODEL` / `CLAUDE_MODEL` | `qwen2.5-coder:14b` / `claude-haiku-5-5` (DECISIONS D4). The provider picks one; every role uses it. |
+| `CLAUDE_EFFORT` | `medium`, with thinking off (DECISIONS D10). Allowed: `low`, `medium`, `high`. |
+| Randomness | Not a setting: Ollama always uses temperature 0; Claude gets no temperature (Haiku 5.5 rejects it, D10) |
+| `OLLAMA_NUM_CTX` | 16,384 (D4) |
+| `LLM_MAX_RETRIES` | 2 |
+| `MAX_OUTPUT_TOKENS` | 2,048 (one value for now; per role later if needed) |
 | `MAX_ATTEMPTS` | 3 |
-| `EXEC_TIMEOUT_S` | 10 |
+| `EXEC_TIMEOUT_S` / `GOLD_TIMEOUT_S` | 10 / 30 (D10) |
 | `PREVIEW_ROWS` | 20 |
-| `MAX_OUTPUT_TOKENS` | per role, small |
 
-- **`llm.py`** is the single wrapper for Claude calls. It handles limited retries with backoff on API errors, and appends a `CallLog` (role, tokens, cost, latency) to `llm_calls`.
+- **`llm.py`** is the single wrapper for every LLM call (built in T2.1). `complete(role, system, prompt, schema=None)` returns the text plus a `CallLog` (role, provider, model, tokens, cost, latency), which nodes append to `llm_calls`.
+  - **Retries:** for Claude, the Anthropic SDK's own retry with exponential backoff (`max_retries`); for Ollama, a small loop (1 s, 2 s, …) on connection and 5xx errors. Afterwards it raises `LLMError`, which the graph turns into `status = "failed"` (§6).
+  - **Unusable answers raise `LLMError`:** a Claude `refusal`, or an answer cut off at the token limit. The call is still logged, because it was paid for.
+  - **`schema`:** asks for JSON matching a JSON schema (Ollama `format`; Claude structured outputs). Agents still validate the result with Pydantic.
+  - **Logging:** metadata only. Prompt and answer text are never logged.
 - **Traces:** each run saves `eval/results/traces/<run_id>.json` with the full final state and the history.
 
 ---

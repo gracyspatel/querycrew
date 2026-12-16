@@ -88,6 +88,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Log every call (role, provider, tokens, cost, latency). Local calls cost $0.
   - Include a fake LLM for tests.
   - **Done when:** unit tests pass with the fake, **one** real local call works and is logged, and **one** real Claude call works and is logged (needs the $5 credit).
+  - *Status 2026-12-15:* built; unit tests pass and the real Ollama call works and is logged. **Still open: the one real Claude call**, waiting for the $5 credit. Tick this task after it.
 - [x] **T2.2 Executor** (DESIGN §4). *Built before T1.5 (2026-12-15).*
   - Read-only connection, single-SELECT check, timeout.
   - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.

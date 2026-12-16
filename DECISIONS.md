@@ -209,6 +209,7 @@ Hints: see D13.
 - **Now:**
   - **Local models (development):** temperature 0, so runs repeat exactly while debugging.
   - **Claude Haiku 5.5 (pre-freeze check and final run):** default sampling (the only option), with **thinking turned off** and the **effort level fixed in config**. The same settings are used for every role and every setup.
+  - **Effort level ✅ (decided 2026-12-15, T2.1): `medium`**, Haiku 5.5's own default. Set as `CLAUDE_EFFORT` in config. T4.4 may revisit it, together with thinking, on practice only.
 - **Why thinking off:** Haiku 5.5 thinks by default (effort `medium`), and thinking tokens are billed as output, which the cost estimate in D4 does not include. Turning it off keeps cost predictable and behaviour closer across runs. The API allows thinking off only at effort `high` or below.
 - **Consequence (limitation to report):** a single Haiku run is not fully repeatable, so the same question can get different SQL on a rerun. This adds noise to a one-run comparison. Do the optional second run (D9) if time and budget allow, and state this limitation in the README.
 - **To test in T4.4 (practice only):** whether thinking **on** at low effort improves accuracy, especially for the Reviewer, enough to justify the extra cost. If it is adopted, it must apply to every role and setup, and the cost estimate must be updated.
@@ -257,6 +258,7 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-15 | D10: Claude effort level set to `medium` (thinking off), as `CLAUDE_EFFORT` in config (T2.1). |
 | 2026-12-15 | D10: the scorer runs gold SQL with a 30 s timeout; agent queries keep 10 s (one gold query takes ~7.6 s, found in T1.5). T2.2 (Executor) was built before T1.5, so the gold check uses the real Executor. |
 | 2026-12-03 | T1.3 findings. D6: the 2026 Mini-Dev release is used; the 3 databases are kept (136 questions); results are reported by database instead of by difficulty, since 92% of questions are "challenging". D10: the scoring rule now matches BIRD's strict EX (no float rounding; float near-misses logged as a diagnostic). D4: `num_ctx` 16,384 confirmed. D7 verified. |
 | 2026-12-03 | D10 changed: "temperature 0 for all calls" replaced. Haiku 5.5 rejects temperature settings, so local models use temperature 0, and Haiku uses default sampling with thinking off and a fixed effort level. Non-repeatability of a single Haiku run added as a limitation. D4 cost estimate now notes it assumes thinking off. |
