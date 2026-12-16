@@ -92,7 +92,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Read-only connection, single-SELECT check, timeout.
   - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.
   - **Done when:** tests show that a write statement (e.g. `DELETE`) is rejected, a bad query returns an error without crashing, and the timeout works.
-- [ ] **T2.3 Shared state** (DESIGN §2) **and the scorer** (EVAL §5).
+- [x] **T2.3 Shared state** (DESIGN §2) **and the scorer** (EVAL §5).
   - Define the typed state.
   - The scorer compares a predicted result against the gold result.
   - **Done when:** scorer tests cover row order, duplicate rows, column names, exact float comparison (plus the near-miss flag) and NULLs.

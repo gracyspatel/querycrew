@@ -58,6 +58,8 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 **Rules**
 - `question`, `db_id`, `schema_text`, `hint` and `max_attempts` are **read-only after start**.
 - `history` is **append-only**. The SQL Writer always sees previous attempts, so it does not repeat a rejected query.
+  - *Implementation (T2.3):* one `Attempt` record per attempt, filled in by three nodes (Writer: `sql`; Executor: `exec_error` / `row_count`; Reviewer: `verdict` / `feedback`). The `merge_history` reducer lets a node add the next attempt or fill in fields of the **latest** one. Changing an earlier attempt, or skipping a number, raises an error.
+  - `llm_calls` uses a plain append reducer (`operator.add`).
 - The full state is saved to a JSON trace after the run (§8).
 
 ---

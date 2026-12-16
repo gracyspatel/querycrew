@@ -132,6 +132,7 @@ If a bug is found after step 5, fix it, re-tag, and **re-run all three setups**.
 - **NULL equals NULL** (Python `None == None`), as in BIRD.
 - **Ties:** the BIRD site notes that for `ORDER BY … LIMIT 1` questions with ties, both tie-aware and non-tie-aware queries are considered valid. v1 accepts a prediction if it matches the gold result. Tie cases noticed during failure analysis are reviewed by hand and reported.
 - **Timeouts:** BIRD allows 30 seconds per query. Our agent queries get 10 s (DESIGN §4), but the scorer runs **gold** queries with 30 s (DECISIONS D10, 2026-12-15), because one gold query takes ~7.6 s (§4, step 2). Any gold query that failed in T1.5 would be excluded; none did.
+- **Gold query fails during scoring (decided 2026-12-15, T2.3):** the scorer raises `GoldQueryError` and the run stops. It is never counted as a wrong answer, because after T1.5 that can only mean something is broken (e.g. a wrong database path). The error message has no SQL or SQLite error text, so test content is never printed.
 
 Each question gets one record:
 
