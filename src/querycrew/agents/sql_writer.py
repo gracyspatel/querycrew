@@ -8,20 +8,16 @@ usable answer. Invalid output is re-asked once with the problem explained
 
 from __future__ import annotations
 
-import json
-import re
 from typing import Any, Callable
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 
+from querycrew.agents.structured import ask_structured, output_schema, parse_json_output, strip_fence
 from querycrew.llm import LLM, LLMError
-from querycrew.prompts import render
-from querycrew.state import Attempt, CallLog, Plan, QueryState
+from querycrew.prompts import plan_fields, render
+from querycrew.state import Attempt, Plan, QueryState
 
 ROLE = "sql_writer"
-MAX_REASKS = 1  # DESIGN §3: re-ask once, then fail
-
-_FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 
 
 # What the SQL Writer must return. No class docstring on purpose: Pydantic would copy
@@ -35,30 +31,20 @@ class SQLWriterOutput(BaseModel):
     @classmethod
     def clean_sql(cls, value: str) -> str:
         """Strip whitespace and a stray ```sql fence; reject an empty query."""
-        value = _FENCE.sub("", value.strip()).strip()
+        value = strip_fence(value)
         if not value:
             raise ValueError("the 'sql' field is empty")
         return value
 
 
-OUTPUT_SCHEMA: dict[str, Any] = SQLWriterOutput.model_json_schema()
+OUTPUT_SCHEMA: dict[str, Any] = output_schema(SQLWriterOutput)
 
 
 # --- Prompt -----------------------------------------------------------------------------
 
 
-def _bullets(items: list[str]) -> str:
-    return "\n".join(f"  {i}. {item}" for i, item in enumerate(items, 1))
-
-
 def _render_plan(plan: Plan) -> str:
-    return render(
-        ROLE, "plan",
-        interpretation=plan.interpretation,
-        tables=", ".join(plan.tables),
-        steps=_bullets(plan.steps),
-        assumptions="; ".join(plan.assumptions) or "none",
-    )
+    return render(ROLE, "plan", **plan_fields(plan))
 
 
 def _outcome(attempt: Attempt) -> str:
@@ -115,30 +101,7 @@ def build_prompt(state: QueryState) -> tuple[str, str]:
 
 def parse_output(text: str) -> SQLWriterOutput:
     """Parse and validate the model's reply. Raises ValueError with a short, plain reason."""
-    try:
-        data = json.loads(_FENCE.sub("", text.strip()))
-    except json.JSONDecodeError:
-        raise ValueError("the reply was not valid JSON") from None
-    try:
-        return SQLWriterOutput.model_validate(data)
-    except ValidationError as e:
-        reasons = "; ".join(f"{'.'.join(map(str, err['loc'])) or 'reply'}: {err['msg']}" for err in e.errors())
-        raise ValueError(reasons) from None
-
-
-def _ask(llm: LLM, system: str, user: str) -> tuple[SQLWriterOutput | None, str, list[CallLog]]:
-    """Call the LLM, re-asking once on invalid output. Returns (output or None, last error, calls)."""
-    calls: list[CallLog] = []
-    prompt, error = user, ""
-    for _ in range(MAX_REASKS + 1):
-        response = llm.complete(ROLE, system, prompt, schema=OUTPUT_SCHEMA)
-        calls.append(response.call)
-        try:
-            return parse_output(response.text), "", calls
-        except ValueError as e:
-            error = str(e)
-            prompt = user + "\n\n" + render(ROLE, "retry", error=error)
-    return None, error, calls
+    return parse_json_output(text, SQLWriterOutput)
 
 
 # --- Node -------------------------------------------------------------------------------
@@ -150,7 +113,10 @@ def make_sql_writer(llm: LLM) -> Callable[[QueryState], dict]:
     def sql_writer(state: QueryState) -> dict:
         system, user = build_prompt(state)
         try:
-            output, error, calls = _ask(llm, system, user)
+            output, error, calls = ask_structured(
+                llm, ROLE, system, user, SQLWriterOutput,
+                retry_message=lambda reason: render(ROLE, "retry", error=reason),
+            )
         except LLMError as e:
             return {"status": "failed", "error": f"SQL Writer: {e}"}
         if output is None:

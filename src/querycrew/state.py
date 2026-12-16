@@ -31,7 +31,7 @@ class Plan(BaseModel):
 class Attempt(BaseModel):
     """One SQL attempt. Filled in by three nodes, one after another:
     the SQL Writer sets `sql`, the Executor sets `exec_error` / `row_count`,
-    and the Reviewer sets `verdict` / `feedback`. See `merge_history`.
+    and the Reviewer sets `verdict` / `reason` / `feedback`. See `merge_history`.
     """
 
     attempt: int = Field(ge=1)
@@ -39,6 +39,7 @@ class Attempt(BaseModel):
     exec_error: str | None = None
     row_count: int | None = None  # set only when the query ran without error
     verdict: Verdict | None = None
+    reason: str | None = None  # the Reviewer's reason, given for approvals too
     feedback: str | None = None
 
 

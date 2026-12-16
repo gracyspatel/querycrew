@@ -31,3 +31,13 @@ def load_blocks(role: str) -> dict[str, Template]:
 def render(role: str, block: str, **values: object) -> str:
     """Fill in one block. A missing placeholder value raises KeyError (never silently blank)."""
     return load_blocks(role)[block].substitute(**{k: str(v) for k, v in values.items()})
+
+
+def plan_fields(plan) -> dict[str, str]:
+    """A Plan as the placeholder values every role's `plan` block uses (same text everywhere)."""
+    return {
+        "interpretation": plan.interpretation,
+        "tables": ", ".join(plan.tables),
+        "steps": "\n".join(f"  {i}. {step}" for i, step in enumerate(plan.steps, 1)),
+        "assumptions": "; ".join(plan.assumptions) or "none",
+    }

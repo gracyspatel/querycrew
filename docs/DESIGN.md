@@ -50,7 +50,7 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 | `review_feedback` | str \| None | Reviewer | Writer | What to fix, if rejected |
 | `attempt` | int | Writer | routing | SQL attempts so far (starts at 0) |
 | `max_attempts` | int | start (config) | routing | Retry limit (DECISIONS D11: 3) |
-| `history` | list[Attempt] | Writer, Executor, Reviewer | Writer, trace | Every attempt: SQL, error or result summary, verdict, feedback |
+| `history` | list[Attempt] | Writer, Executor, Reviewer | Writer, trace | Every attempt: SQL, error or result summary, verdict, Reviewer's reason (added T3.1), feedback |
 | `final_answer` | str \| None | Explainer | UI, trace | Plain-English answer |
 | `status` | `"running" \| "answered" \| "gave_up" \| "failed"` | graph / Explainer | UI, scorer | How the run ended |
 | `error` | str \| None | any node on a hard failure | UI, trace, eval | Why the run failed, when `status = "failed"` (§6). Added 2026-12-16 (T2.4). |
@@ -73,6 +73,7 @@ Every LLM agent:
 - has its prompt in its own file, `src/querycrew/prompts/<role>.md`.
 
 **Invalid output (🟡):** re-ask once with the validation error. If it fails again, set `status = "failed"` and stop.
+- *Implementation (T3.1):* one shared helper, `agents/structured.py` (`ask_structured`), runs this loop for every agent. The re-ask wording stays in each role's prompt file (`retry` block). Every call is logged, including unusable ones.
 
 ### 3.1 Planner (Setup C only)
 - **Purpose:** turn the question into a precise, checkable plan. Writes **no SQL**.
@@ -107,6 +108,10 @@ Every LLM agent:
   - the result has the expected shape (e.g. "top 3" gives 3 rows)
   - empty or suspicious results
 - **Rule:** the Reviewer **never writes SQL**. It describes the problem; the SQL Writer fixes it.
+- **Implementation (T3.1, decided 2026-12-17):**
+  - Output field order is `reason` → `verdict` → `feedback`, so the model explains before it decides. `feedback` must be non-empty when rejecting; `reason` is always required and is stored in `history`.
+  - **Strictness:** "Reject only when you can name a specific problem … If it looks right, approve." This guards against false rejections, which can break a correct answer. Tunable in T4.4 (practice only).
+  - The Reviewer sees the result preview plus the total row count. It refuses (raises) if given a failed result, which routing must never send it.
 
 ### 3.4 Explainer (Setup C only)
 - **Purpose:** write the final answer for a non-technical reader.
