@@ -211,6 +211,23 @@ Hand-check 🟡 15 random test answers. Do the numbers in `final_answer` appear 
 
 **How to read the numbers 🟡:** with ~100 test questions and one run per setup, a difference of a few questions can be noise. Claim an improvement only when the paired counts clearly favor one setup. Report the small sample size and the single run as limitations.
 
+### 7.1 Development baselines (practice set, local model; NOT reported results)
+
+These track progress during development. They use the local model, so they are not the reported (Haiku) numbers.
+
+**Setup A, `qwen2.5-coder:14b`, untuned prompt (T2.6, 2026-12-17).** File: `eval/results/A_practice_20261217-045808.jsonl` (+ `_summary.json`).
+
+| | EX | california_schools | student_club | superhero |
+|---|---|---|---|---|
+| Setup A (Ollama) | **3/30 = 10.0%** | 0/11 | 1/8 | 2/11 |
+
+- **Status:** 28 answered, 2 gave up (database errors: a column that doesn't exist, and a wrong alias). 1 float near-miss.
+- **Of the 28 that ran:** 6 returned 0 rows, and 12 returned a different number of rows than gold. So many errors are visible from the result alone, which is what the Reviewer (Setup B) is meant to catch.
+- **Cost and speed:** 1 call per question, ~919 input / ~97 output tokens (max 1,431 / 357), latency mean 7.0 s, median 6.0 s, $0.
+- **Estimated Haiku cost for Setup A (assumption, not a measurement):** ~$0.00014 per question (≈ 919 × $0.10/M + 97 × $0.50/M), so ~$0.004 for 30 practice questions and ~$0.014 for 100 test questions. The tokens were counted by Qwen's tokenizer; Claude's will differ somewhat. The real Haiku cost is measured in T4.4.
+- **Context check (DECISIONS D4):** the largest prompt was 1,431 tokens, far below `num_ctx` = 16,384.
+- **Context for the number:** BIRD's own Haiku 5.5 baseline is 59.6% EX on all 500 questions, with a richer schema prompt (column descriptions and sample values) and a much stronger model. It's a sanity reference, not a comparable number (§2.1).
+
 ---
 
 ## 8. Failure analysis ✅

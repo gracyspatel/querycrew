@@ -107,10 +107,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - `eval/run_eval.py` runs a setup on a split and writes per-question records (EVAL §5).
   - **Done when:** a run on practice produces a results file and a summary.
   - *Done 2026-12-16:* Setup A on 5 practice questions with Ollama gave a results file, a summary and 5 traces (0/5 correct; not tuned). The test split is refused without `--final-run`.
-- [ ] **T2.6 Baseline run.**
+- [x] **T2.6 Baseline run.**
   - Run Setup A on all 30 practice questions, with the local model.
   - Record tokens per question, so the Haiku cost can be estimated (real Haiku cost is measured in T4.4).
   - **Done when:** practice accuracy for Setup A (local model) is recorded.
+  - *Done 2026-12-17:* 3/30 = 10.0% EX (Ollama, untuned), ~919 in / 97 out tokens per question. Recorded in EVAL §7.1.
 
 **Understand:** Why must the scorer exist before the crew? What would go wrong if we judged progress by reading a few answers by eye?
 
