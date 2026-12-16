@@ -124,9 +124,10 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Outputs a verdict, a reason, and feedback when rejecting.
   - **Done when:** on a few practice examples it rejects an obviously wrong result and approves a correct one.
   - *Done 2026-12-17* (`eval/try_reviewer.py --n 5`, Ollama, practice questions 0, 9, 10, 15, 16): gold results 5/5 approved (0 false rejections); baseline-wrong results 3/5 rejected, 2/5 approved (false approvals). The rejections were triggered by empty or NULL results; the feedback was often vague or aimed at the wrong cause. Prompt tuning is T4.4.
-- [ ] **T3.2 Routing functions** (DESIGN §6).
+- [x] **T3.2 Routing functions** (DESIGN §6).
   - After the Executor and after the Reviewer, with attempt counting and the give-up rule.
   - **Done when:** unit tests cover every row of both routing tables, including the retry limit.
+  - *Done 2026-12-17:* `route_after_executor` and `route_after_reviewer` in `graph.py`; 23 new tests (every table row, both sides of the limit, hard failures, no state changes). A missing database now stops the run; Setup A uses the shared routing.
 - [ ] **T3.3 Setup B graph.**
   - Writer → Executor → Reviewer, with the loop; the SQL Writer sees the history and feedback.
   - **Done when:** a trace shows at least one real retry, and no run goes past 3 attempts.

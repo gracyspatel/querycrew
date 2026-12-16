@@ -180,6 +180,14 @@ Routing functions are pure, meaning they only look at the state, and each one is
 - Database errors and Reviewer rejections both use up attempts.
 - With `max_attempts = 3`, a question gets at most 3 SQL queries.
 
+**Implementation (T3.2, `graph.py`, decided 2026-12-17):**
+- `route_after_executor` and `route_after_reviewer` implement the two tables above. They are pure, and every row is unit-tested. "Stop with status …" means "go to the `finish` node", which sets `status` (§7). In Setup C the Explainer will come after `finish`.
+- The limit is read from `state["max_attempts"]` (set from config at start; 1 for Setup A), never hard-coded.
+- **A missing database file is a hard failure:** the Executor node sets `status = "failed"` instead of letting the Writer retry. SQL errors and timeouts stay retryable.
+- **Setup A uses the same `route_after_executor`** as B and C. With `max_attempts = 1`, every path out of A's Executor leads to `finish`.
+- An impossible state (e.g. no verdict after the Reviewer) raises `ValueError`. It can only be a wiring bug, so it is never silently routed.
+- Routing reads the fields the previous node just wrote (`exec_error`, `verdict`), which are always fresh at that point.
+
 ---
 
 ## 7. The three setups as graphs ✅
