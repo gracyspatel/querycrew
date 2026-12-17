@@ -19,9 +19,9 @@ It is the source of truth for the coding agent. If code and this file disagree, 
 |---|----------|--------|--------|
 | D1 | Architecture | Workflow (fixed pipeline) + one Reviewer retry loop | ✅ Decided |
 | D2 | Agent framework | LangGraph | ✅ Decided |
-| D3 | LLM provider | Anthropic Claude API for reported results; local model (Ollama) for development | ✅ Decided |
-| D4 | LLM model | Claude Haiku 5.5 for reported results; `qwen2.5-coder:14b` (Ollama) for development | ✅ Decided |
-| D5 | Budget | Local model for development, Haiku for the pre-freeze check and final run; buy the $5 minimum | ✅ Decided |
+| D3 | LLM provider | Local model (Ollama) for development **and** reported results; Claude API kept in code as future work | ✅ Decided (changed 2026-12-17) |
+| D4 | LLM model | `qwen2.5-coder:14b` (Ollama) for everything; Claude Haiku 5.5 is future work | ✅ Decided (changed 2026-12-17) |
+| D5 | Budget | $0: local model only; no paid API calls | ✅ Decided (changed 2026-12-17) |
 | D6 | Dataset | BIRD Mini-Dev (2026) subset: 3 databases (136 questions), 30 practice / 100 test | ✅ Decided (verified T1.3) |
 | D7 | Database engine | SQLite, read-only connection | ✅ Decided (verified T1.3) |
 | D8 | User interface | Gradio | ✅ Decided |
@@ -60,9 +60,17 @@ It is the source of truth for the coding agent. If code and this file disagree, 
 
 ---
 
-## D3. LLM provider: Anthropic Claude API ✅
+## D3. LLM provider: local model for reported results ✅ (changed 2026-12-17)
 
-**Choice:** Claude via the Anthropic API for every **reported** result (the pre-freeze check and the final test run). The same model is used for every role (Planner, SQL Writer, Reviewer, Explainer) so the setup comparison is fair.
+**Now (decided by Grace, 2026-12-17):** every reported number (practice and the final test run) comes from the **local model via Ollama** (D4). No paid API is used. The Anthropic provider in `llm.py` (and its tests and config) stays in the code, unused, so a Claude Haiku run can be added later as future work (`docs/TASKS.md`, "Goals for Future Implementation").
+
+**Why the change:** Grace chose to do no paid work for now. Free hosted tiers were checked as a stand-in (Groq, Gemini Flash-Lite, Cerebras, OpenRouter) and dropped: their daily limits are too small or too uncertain for ~2,000–3,000 calls with ~5–30K input tokens per question, and splitting a run across several accounts to get around limits is not acceptable.
+
+**Consequence (limitation to report):** results come from a 14B open model, not a frontier API model, so absolute accuracy is lower than BIRD's published Claude numbers and is not directly comparable to them. The setup comparison (A vs B vs C) is still fair: same model, settings and questions for every setup.
+
+*The original choice is kept below for the record.*
+
+**Was:** Claude via the Anthropic API for every **reported** result (the pre-freeze check and the final test run). The same model is used for every role (Planner, SQL Writer, Reviewer, Explainer) so the setup comparison is fair.
 
 **Development exception (see D5):** day-to-day development and debugging use a free local model through Ollama. Within any single run, every role still uses the same model. `llm.py` supports both providers, chosen by config.
 
@@ -76,9 +84,11 @@ Source: https://platform.claude.com/docs/en/about-claude/pricing
 
 ---
 
-## D4. LLM model: Claude Haiku 5.5 ✅
+## D4. LLM model: `qwen2.5-coder:14b` (local) ✅ (changed 2026-12-17)
 
-**Choice:** Claude Haiku 5.5 (API model string `claude-haiku-5-5`) for all reported results. It's the cheapest current model, which matters with a near-zero budget.
+**Now:** `qwen2.5-coder:14b` via Ollama, temperature 0, `num_ctx` 16,384, for **all** runs, including the final test run (see D3). Details on the model are below under "Development model". Claude Haiku 5.5 is future work; the cost estimate below applies only if that run is ever done.
+
+**Was:** Claude Haiku 5.5 (API model string `claude-haiku-5-5`) for all reported results. It's the cheapest current model, which matters with a near-zero budget.
 
 **Development model ✅:** `qwen2.5-coder:14b` via Ollama (9.0 GB download), called from Python with the official `ollama` package.
 - **Why:** fits comfortably in 24 GB of shared memory. The alternatives were 15–19 GB, leaving little room for long schema prompts, and the larger one (`devstral-small-2:24b`) kept stalling during download. In a quick smoke test (3 toy SQL questions on a made-up database, not BIRD) it got 3/3 correct at about 1.2 s per question, running 100% on the GPU.
@@ -106,9 +116,11 @@ These estimates assume Haiku's thinking is **off** (D10, Randomness). With think
 
 ---
 
-## D5. Budget ✅
+## D5. Budget ✅ (changed 2026-12-17)
 
-**Choice:** option 2 below. Develop on a free local model via Ollama, and use Claude Haiku 5.5 only for the pre-freeze practice check and the final test run. Buy the **$5 minimum** credit (D3 requires it).
+**Now:** option 3 below: local model only, **$0**. No paid API calls. (D3 changed to match.) The "pre-freeze Haiku check" safeguard no longer applies, because prompts are now tuned and reported on the same model.
+
+**Was:** option 2 below. Develop on a free local model via Ollama, and use Claude Haiku 5.5 only for the pre-freeze practice check and the final test run. Buy the **$5 minimum** credit (D3 requires it).
 
 **Why:** keeps API spend minimal while the reported results still use Claude.
 
@@ -122,7 +134,7 @@ These estimates assume Haiku's thinking is **off** (D10, Randomness). With think
 **Options considered:**
 1. Haiku for everything: simpler, and prompts are tuned on the reported model. The estimated savings from local dev are small (a few dollars). Not chosen.
 2. **Local model for development, Haiku for the final run: chosen.**
-3. Local model only, truly $0: would change D3, so the results would not use Claude. Not chosen.
+3. Local model only, truly $0: would change D3, so the results would not use Claude. Not chosen at first; **chosen 2026-12-17**.
 
 If USC credits arrive, they reduce the out-of-pocket cost but don't change this plan.
 
@@ -204,7 +216,7 @@ Hints: see D13.
 - Executor limits: 10-second query timeout, 20-row preview for the LLM agents.
 - **Gold query timeout (added 2026-12-15):** when the scorer runs **gold** SQL, it uses a longer timeout of **30 s** (BIRD's value). Agent queries keep 10 s. *Why:* in T1.5, one test gold query took ~7.6 s, so under load a 10 s limit could make the reference answer itself fail. *Considered:* 10 s for everything (risky for that query), or 30 s for everything (slower runaway agent queries).
 
-**Randomness ✅ (changed 2026-12-03):**
+**Randomness ✅ (changed 2026-12-03; since 2026-12-17 only the local-model rule applies to reported runs, see D3):**
 - **Was:** temperature 0 for all LLM calls.
 - **Problem (fact, from Anthropic's API reference, checked 2026-12-03):** Claude Haiku 5.5 rejects non-default `temperature` values with an error, and the current API version rejects `temperature`, `top_p` and `top_k` on every Claude model. So temperature 0 is impossible for the reported runs.
 - **Now:**
@@ -251,7 +263,7 @@ Hints: see D13.
 
 | Item | Owner | Needed by |
 |------|-------|-----------|
-| Buy the $5 Anthropic credit (D5) | Grace | Before T2.1's real test call |
+| None open. (The $5 Anthropic credit is no longer needed: D5 changed 2026-12-17.) | | |
 
 ---
 
@@ -259,6 +271,7 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-17 | D3, D4, D5 changed (Grace): reported numbers come from the local model `qwen2.5-coder:14b` only; no paid API calls ($0). Claude Haiku 5.5 moved to future work; the Anthropic provider code stays, unused. Free hosted APIs (Groq, Gemini, Cerebras, OpenRouter) were considered and dropped (limits too small or uncertain). Limitation: numbers are not comparable to published Claude results. |
 | 2026-12-17 | D6 note: the default schema text now includes BIRD column descriptions and example values (T3.6; DESIGN §5), about 1.6K–4.5K tokens per database. Same for every setup, so D10 is unchanged. |
 | 2026-12-15 | D10: Claude effort level set to `medium` (thinking off), as `CLAUDE_EFFORT` in config (T2.1). |
 | 2026-12-15 | D10: the scorer runs gold SQL with a 30 s timeout; agent queries keep 10 s (one gold query takes ~7.6 s, found in T1.5). T2.2 (Executor) was built before T1.5, so the gold check uses the real Executor. |

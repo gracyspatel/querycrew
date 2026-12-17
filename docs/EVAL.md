@@ -213,7 +213,7 @@ Hand-check 🟡 15 random test answers. Do the numbers in `final_answer` appear 
 
 ### 7.1 Development baselines (practice set, local model; NOT reported results)
 
-These track progress during development. They use the local model, so they are not the reported (Haiku) numbers.
+These track progress during development. They use the same local model as the reported numbers (DECISIONS D3, changed 2026-12-17), but they are practice numbers, so they are not the reported results. (The "estimated Haiku cost" lines below are old assumptions, kept for the record; Haiku is now future work.)
 
 **Setup A, `qwen2.5-coder:14b`, untuned prompt (T2.6, 2026-12-17).** File: `eval/results/A_practice_20261217-045808.jsonl` (+ `_summary.json`).
 
@@ -301,7 +301,7 @@ These track progress during development. They use the local model, so they are n
 
 ### 7.2 Stage 3 results summary (practice set, local model; 2026-12-17)
 
-**Scope.** All numbers: the 30 practice questions, local development model `qwen2.5-coder:14b` (temperature 0), strict BIRD EX. They are development results, not reported results: prompts were developed on these same questions, and the reported numbers come from the one-time Haiku test run (Stage 5).
+**Scope.** All numbers: the 30 practice questions, local development model `qwen2.5-coder:14b` (temperature 0), strict BIRD EX. They are development results, not reported results: prompts were developed on these same questions, and the reported numbers come from the one-time test run (Stage 5) with the same local model.
 
 **What Stage 3 built.**
 - **Reviewer (T3.1, checklist version since 2026-12-17):** lists each requirement of the question and hint with evidence; code turns unmet requirements into the verdict and feedback.
@@ -334,12 +334,36 @@ Tried and reverted: stricter Reviewer feedback rules (T3.5 change 3): B 3/30, mo
 **Limitations (to state in the write-up).**
 - 30 questions: one question = 3.3 points. B vs A with the rich schema is 5 rescues vs 0 breaks (exact two-sided sign test p ≈ 0.06): suggestive, not conclusive.
 - Prompts and design choices were made on these same 30 questions, so these numbers are optimistic.
-- Local 14B model, not the reported model; the Haiku practice check (T4.4) tests whether the findings carry over.
+- Local 14B model (also the reported model since 2026-12-17). Whether the findings carry over to a stronger model such as Claude Haiku is future work.
 - `california_schools` stays hardest (2/11 at best).
 
-**Cost (estimates for Haiku, from local token counts; assumption).** A ≈ $0.0004/q, B ≈ $0.0018/q with the rich schema. For 100 test questions × 3 setups this stays well under $1. Real cost is measured in T4.4.
+**Cost.** $0: everything runs on the local model (DECISIONS D5, changed 2026-12-17). *Old estimate for Haiku, kept for future work (assumption):* A ≈ $0.0004/q, B ≈ $0.0018/q with the rich schema.
 
-**Open for Stage 4 / T4.4.** Checklist false approvals and "ties" false rejections; the reverted feedback rules; whether Haiku with thinking at low effort helps the Reviewer (DECISIONS D10).
+**Open for Stage 4 / T4.4.** Checklist false approvals and "ties" false rejections; the reverted feedback rules. (Haiku with thinking is now future work.)
+
+### 7.3 Setup C, first full run (T4.3, 2026-12-17)
+
+Practice, local `qwen2.5-coder:14b`, rich schema, committed prompts (the T4.4 prompt edits were made after the run had loaded its prompts). File: `eval/results/C_practice_20261217-142154.jsonl`.
+
+| Setup | EX | Attempt 1 right | Rescues | Calls/q | Input tok/q | Latency mean |
+|---|---|---|---|---|---|---|
+| A (rich) | 3/30 (10%) | 3 | – | 1.0 | 3,480 | 10.4 s |
+| B (rich) | 8/30 (26.7%) | 3 | 5 | 3.60 | 14,392 | 30.9 s |
+| C (rich) | **6/30 (20%)** | **6** | **0** | 5.03 | 17,619 | 102.6 s |
+
+By database (C): `superhero` 5/11, `california_schools` 1/11, `student_club` 0/8. Status: 22 answered, 7 gave up, 1 failed. C is about 3× slower than B per question (median 78 s vs 25 s). Largest single prompt 7,093 tokens (under `num_ctx` 16,384).
+
+**Findings (facts from the run):**
+- **The Planner helps the first attempt:** 6/30 right on attempt 1, versus 3/30 for B and A.
+- **The loop stops rescuing:** 0 rescues in C, versus 5 in B. The retry rate fell from 53% (B) to 33% (C).
+- **The Reviewer approves more wrong results in C:** false approval rate 51.6% (16 of 31 wrong results approved), versus 38.5% in B. False rejections stay at 0 in both.
+- **Paired with B:** both right 4 (q333, q340, q356, q371); only B 4 (q31, q48, q299, q307); only C 2 (q10, q351). Paired with A: only C 5, only A 2.
+- **One failure (q32):** the Reviewer's checklist was cut off at the 2,048-token output cap. Fix planned in T4.4 (cap the checklist length, raise `MAX_OUTPUT_TOKENS` to 4,096).
+- **Explainer:** 0 errors. 28 answers checked; 2 flagged by the number check (q0: "1500", q39: "0"). Not yet read; "1500" may be a threshold restated from the question, which the check counts as unsupported.
+
+**Hypothesis (not tested):** in C the Reviewer also sees the plan. If the plan's interpretation is wrong, the Reviewer checks the result against the plan rather than the question and approves it, so the loop does not get a chance to fix it. Test in T4.4 by running the Reviewer without the plan block on the C questions.
+
+**Not significant:** C vs B is 6 vs 8 on 30 questions (4 vs 2 discordant pairs); this is noise-level. The pattern (better first attempt, weaker loop) is the useful result, not the score.
 
 ---
 
@@ -366,8 +390,8 @@ The output is a count per category per setup, plus 2–3 short worked examples t
 
 ## 9. Budget guard 🟡
 
-- Before the final run, estimate its cost from the **Haiku** practice-check logs (T4.4), not the local-model logs: cost per question × 100 × 3 setups.
-- If the estimate exceeds the available budget (DECISIONS D5), shrink the test set **before** looking at any results, never after. Record the change.
+- The final run uses the local model, so its cost is $0 (DECISIONS D5, changed 2026-12-17). The guard is now on **time**: before the final run, estimate it from the tuned practice logs (T4.4): seconds per question × 100 × 3 setups.
+- If the estimate is too long, shrink the test set **before** looking at any results, never after. Record the change. (If a paid model is ever used, estimate its cost the same way from a practice run on that model.)
 - Practice runs should use the smallest set that answers the question being debugged.
 
 ---

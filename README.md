@@ -57,7 +57,9 @@ _To be added after the final test run._
 
 ## Tech stack
 
-Python · LangGraph · Anthropic Claude API · SQLite · Gradio · pytest
+Python · LangGraph · Ollama (`qwen2.5-coder:14b`, local) · SQLite · Gradio · pytest
+
+All reported numbers come from the local model. A Claude API provider exists in the code but is future work (see `DECISIONS.md` D3).
 
 ## Setup
 

@@ -29,7 +29,7 @@ All three are run on BIRD benchmark questions that come with gold SQL.
 
 - Python 3.12, in a virtual environment at `.venv/`, both managed with `uv` (installed in `~/.local/bin`).
 - LangGraph for orchestration.
-- LLM: a local model via Ollama for development, and Anthropic Claude (Haiku 5.5) for the pre-freeze check and the final run (DECISIONS D5). Provider and model come from config; within a run, the same model is used for all roles.
+- LLM: a local model via Ollama (`qwen2.5-coder:14b`) for development **and** all reported results (DECISIONS D3–D5, changed 2026-12-17). The Anthropic Claude (Haiku 5.5) provider stays in `llm.py` as future work; don't use it unless Grace asks. Provider and model come from config; within a run, the same model is used for all roles.
 - SQLite (BIRD databases), always opened read-only.
 - Gradio for the demo UI.
 - pytest for tests.

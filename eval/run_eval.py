@@ -197,6 +197,10 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "total_cost_usd": sum(r["cost_usd"] for r in records),
         "latency_mean_s": statistics.mean(latencies),
         "latency_median_s": statistics.median(latencies),
+        # Setup C only (EVAL §6.5 diagnostics); .get() so older records still summarize.
+        "answers_checked": sum(r.get("answer_unsupported_numbers") is not None for r in records),
+        "answers_with_unsupported_numbers": sum(bool(r.get("answer_unsupported_numbers")) for r in records),
+        "explainer_errors": sum(bool(r.get("explainer_error")) for r in records),
     }
 
 
@@ -282,6 +286,9 @@ def main(argv: list[str] | None = None) -> None:
           f"{summary['input_tokens_per_q']:.0f} in / {summary['output_tokens_per_q']:.0f} out tokens, "
           f"${summary['cost_per_q_usd']:.6f}; latency mean {summary['latency_mean_s']:.1f}s, "
           f"median {summary['latency_median_s']:.1f}s")
+    if summary["answers_checked"] or summary["explainer_errors"]:
+        print(f"Explainer: {summary['answers_with_unsupported_numbers']}/{summary['answers_checked']} answers "
+              f"with unsupported numbers, {summary['explainer_errors']} explainer errors")
     print(f"Schema: {cfg.schema_style}; largest single prompt: {summary['max_call_input_tokens']} tokens "
           f"(num_ctx {cfg.ollama_num_ctx})")
     print(f"Total cost: ${summary['total_cost_usd']:.6f}  Summary: {summary_path.relative_to(REPO_ROOT)}")

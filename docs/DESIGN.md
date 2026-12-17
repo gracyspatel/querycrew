@@ -182,6 +182,8 @@ Every LLM agent:
 
 Routing functions are pure, meaning they only look at the state, and each one is unit-tested.
 
+**After the Planner (Setup C):** a hard failure (`status = "failed"`) → `finish` (then the Explainer's fixed "failed" message); otherwise → SQL Writer.
+
 **After the SQL Writer:** a hard failure (`status = "failed"`) or `stop_reason` set (stuck repeating a query, §3.2) → `finish`; otherwise → Executor.
 
 **After the Executor:**
@@ -231,6 +233,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
   - `route_after_writer` sends a Writer hard failure straight to `finish`, so the Executor never gets a missing query.
   - Setup A today: `sql_writer → executor → finish → END`, with `max_attempts = 1`.
   - Setup B (T3.3): `sql_writer → executor → reviewer → finish → END`, with `route_after_executor` (database error → Writer) and `route_after_reviewer` (reject → Writer) forming the loop; `max_attempts` from config (3).
+  - Setup C (T4.3): `planner → sql_writer → executor → reviewer → finish → explainer → END`. The Writer / Executor / Reviewer loop and its routing are exactly Setup B's; `route_after_planner` sends a Planner failure to `finish`. The Explainer runs after `finish` so it knows the final status. The plan reaches the Writer and the Reviewer through their `plan` prompt blocks; nothing else differs from B, so C vs B measures the Planner (and the Explainer's cost).
   - `run_question()` in `setups.py` runs one question and returns the final state plus every node's update in order. The eval runner and the Gradio app both use it.
 - The LLM, prompts, `schema_text`, `hint` and config are identical across setups.
 
@@ -244,7 +247,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
 
 | Setting (env var) | Value |
 |---|---|
-| `LLM_PROVIDER` | `ollama` (development), `anthropic` (reported runs) or `fake` (tests) |
+| `LLM_PROVIDER` | `ollama` (development and reported runs), `fake` (tests) or `anthropic` (kept for future work; unused since 2026-12-17, DECISIONS D3) |
 | `OLLAMA_MODEL` / `CLAUDE_MODEL` | `qwen2.5-coder:14b` / `claude-haiku-5-5` (DECISIONS D4). The provider picks one; every role uses it. |
 | `CLAUDE_EFFORT` | `medium`, with thinking off (DECISIONS D10). Allowed: `low`, `medium`, `high`. |
 | Randomness | Not a setting: Ollama always uses temperature 0; Claude gets no temperature (Haiku 5.5 rejects it, D10) |

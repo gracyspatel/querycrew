@@ -111,9 +111,9 @@ def test_setup_a_writer_failure_skips_executor(cfg):
     assert [next(iter(s)) for s in steps] == ["sql_writer", "finish"]
 
 
-def test_setup_c_not_built_yet(cfg):
-    with pytest.raises(NotImplementedError):
-        build_graph("C", FakeLLM(), cfg)
+def test_unknown_setup_rejected(cfg):
+    with pytest.raises(ValueError):
+        build_graph("D", FakeLLM(), cfg)
 
 
 # --- T3.2: routing after the Executor (DESIGN §6, one case per table row) ------------------
@@ -237,9 +237,10 @@ def reject(feedback="Count the members instead of listing them."):
     return json.dumps({"checks": [{"requirement": "Answer is one number", "evidence": feedback, "met": False}]})
 
 
-def by_role(writer, reviewer):
+def by_role(writer, reviewer, planner=(), explainer=()):
     """A FakeLLM with a separate script per role (lists are consumed in order)."""
-    scripts = {"sql_writer": list(writer), "reviewer": list(reviewer)}
+    scripts = {"sql_writer": list(writer), "reviewer": list(reviewer),
+               "planner": list(planner), "explainer": list(explainer)}
 
     def answer(role, system, prompt):
         if not scripts[role]:
@@ -320,3 +321,85 @@ def test_setup_b_stuck_writer_stops_early(cfg):
     assert final["status"] == "gave_up" and final["stop_reason"] == "repeated_query"
     assert final["attempt"] == 1 and len(final["history"]) == 1
     assert len(final["llm_calls"]) == 4  # writer, reviewer, writer, guard re-ask
+
+
+# --- T4.3: Setup C (full crew) ------------------------------------------------------------
+
+from querycrew.graph import route_after_planner  # noqa: E402
+from querycrew.prompts import render  # noqa: E402
+
+
+def plan(tables=("member",)):
+    return json.dumps({"interpretation": "Count every member.", "tables": list(tables),
+                       "steps": ["count rows of member"], "assumptions": ["Every row is one member."]})
+
+
+def explain(text="There are 2 members."):
+    return json.dumps({"answer": text})
+
+
+def run_c(cfg, llm):
+    return run_question(QUESTION, "C", llm, cfg)
+
+
+def test_route_after_planner():
+    assert route_after_planner({"status": "running"}) == "sql_writer"
+    assert route_after_planner({"status": "failed"}) == "finish"
+
+
+def test_setup_c_answered(cfg):
+    llm = by_role([reply(GOOD)], [approve()], [plan()], [explain()])
+    final, steps = run_c(cfg, llm)
+    assert node_path(steps) == ["planner", "sql_writer", "executor", "reviewer", "finish", "explainer"]
+    assert final["status"] == "answered" and final["final_answer"] == "There are 2 members."
+    assert final["plan"].tables == ["member"] and final["assumptions"] == ["Every row is one member."]
+    assert [c.role for c in final["llm_calls"]] == ["planner", "sql_writer", "reviewer", "explainer"]
+
+
+def test_setup_c_plan_reaches_writer_and_reviewer(cfg):
+    llm = by_role([reply(GOODS[0])], [approve()], [plan()], [explain()])
+    run_c(cfg, llm)
+    writer_prompt = next(c.prompt for c in llm.calls if c.role == "sql_writer")
+    reviewer_prompt = next(c.prompt for c in llm.calls if c.role == "reviewer")
+    assert "Plan to follow" in writer_prompt and "count rows of member" in writer_prompt
+    assert "Plan the query was meant to follow" in reviewer_prompt
+
+
+def test_setup_c_retry_loop_is_setup_bs(cfg):
+    llm = by_role([reply(GOODS[0]), reply(GOODS[1])], [reject(), approve()], [plan()], [explain()])
+    final, steps = run_c(cfg, llm)
+    assert node_path(steps) == ["planner", "sql_writer", "executor", "reviewer",
+                                "sql_writer", "executor", "reviewer", "finish", "explainer"]
+    assert final["status"] == "answered" and final["attempt"] == 2
+
+
+def test_setup_c_gave_up_gets_an_unverified_answer(cfg):
+    llm = by_role([reply(q) for q in GOODS], [reject()] * 3, [plan()],
+                  [explain("No reliable answer was found; the last, unverified attempt returned 2.")])
+    final, _ = run_c(cfg, llm)
+    assert final["status"] == "gave_up" and final["attempt"] == 3  # limit from config
+    assert "unverified" in final["final_answer"]
+    explainer_prompt = next(c.prompt for c in llm.calls if c.role == "explainer")
+    assert "NOT accepted" in explainer_prompt
+
+
+def test_setup_c_database_errors_only_get_the_fixed_message(cfg):
+    llm = by_role([reply(q) for q in BADS], [], [plan()], [])  # no Explainer call allowed
+    final, _ = run_c(cfg, llm)
+    assert final["status"] == "gave_up" and final["final_answer"] == render("explainer", "no_result")
+
+
+def test_setup_c_planner_failure_skips_to_the_fixed_message(cfg):
+    llm = by_role([], [], [plan(("members",)), plan(("people",))], [])
+    final, steps = run_c(cfg, llm)
+    assert node_path(steps) == ["planner", "finish", "explainer"]
+    assert final["status"] == "failed" and "not in the schema twice" in final["error"]
+    assert final["final_answer"] == render("explainer", "failed")
+    assert len(final["llm_calls"]) == 2  # both Planner calls logged, nothing else
+
+
+def test_setup_c_explainer_failure_keeps_the_answered_status(cfg):
+    llm = by_role([reply(GOOD)], [approve()], [plan()], ["junk", "more junk"])
+    final, _ = run_c(cfg, llm)
+    assert final["status"] == "answered" and "invalid output twice" in final["explainer_error"]
+    assert final["final_answer"] == render("explainer", "explainer_failed")

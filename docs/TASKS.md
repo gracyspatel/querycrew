@@ -33,7 +33,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 0: Finalize decisions
 
-- [x] **T0.1** Settle the budget (D5): USC credits, or a fallback option. Update `DECISIONS.md`. → Local model for development, Haiku for the pre-freeze check and final run.
+- [x] **T0.1** Settle the budget (D5): USC credits, or a fallback option. Update `DECISIONS.md`. → Local model for development, Haiku for the pre-freeze check and final run. *Changed 2026-12-17: local model only, $0 (D3–D5).*
 - [x] **T0.2** Decide hints in or out (DESIGN §9 Q1, EVAL §2.3). Update all three docs. → Included (D13).
 - [x] **T0.3** Confirm or adjust the 🟡 proposals: scope cuts (D9), retry limit (D11), split sizes, scoring rules. → All accepted.
 
@@ -165,19 +165,20 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Prompt plus node (DESIGN §3.4); handles both `answered` and `gave_up`.
   - **Done when:** the answers use only values from the result and state the assumptions.
   - *Done 2026-12-17:* `agents/explainer.py` (fixed messages without an LLM call for `failed` / no result; failures never change status) and the `unsupported_numbers` diagnostic; 20 FakeLLM tests. `eval/try_explainer.py --n 3` (Ollama, practice q0, q10, q15; gold result as accepted, Setup A's wrong result as unverified): 0/6 answers with unsupported numbers; accepted answers state the assumptions; unverified answers start with "No reliable answer was found". Seen once: the answer named a column (copied from the Planner's assumptions) despite the rule; to watch in T4.4.
-- [ ] **T4.3 Setup C graph** (DESIGN §7).
+- [x] **T4.3 Setup C graph** (DESIGN §7).
   - **Done when:** a full run on practice completes, with traces saved.
+  - *Done 2026-12-17:* `build_setup_c` (Planner → loop → finish → Explainer); FakeLLM graph tests. Full practice run: 6/30 EX, 5.03 calls/q, traces saved; details in EVAL §7.3.
 - [ ] **T4.4 Practice tuning.**
   - Improve prompts using **practice only**.
   - Keep a short log of what changed and why.
-  - **Checklist Reviewer:** check its false-approval rate (41% inside the loop on the local model) and the "ties" false rejections, on Haiku and after T3.6.
-  - **Revisit the T3.5 Reviewer feedback rules** (reverted 2026-12-17; wording in DESIGN §3.3 and EVAL §7.1). Problems seen on practice: vague feedback ("check the conditions"), rejections over rounding, invented column names, self-contradicting advice, empty results approved with an excuse. Try a version that keeps "name the exact fix" without making the Reviewer lenient, ideally after T3.6 (richer schema) and on Haiku.
-  - **Haiku practice check (required, DECISIONS D5):** run A, B and C on practice once with Haiku. Retune prompts on those results, and replace the cost estimate in `DECISIONS.md` D4 with the measured Haiku cost per question.
-  - **Done when:** the Haiku practice check is done and you're satisfied, or the time box (🟡 3 hours) runs out.
+  - **Checklist Reviewer:** check its false-approval rate (41% inside the loop on the local model) and the "ties" false rejections, after T3.6, on the local model.
+  - **Revisit the T3.5 Reviewer feedback rules** (reverted 2026-12-17; wording in DESIGN §3.3 and EVAL §7.1). Problems seen on practice: vague feedback ("check the conditions"), rejections over rounding, invented column names, self-contradicting advice, empty results approved with an excuse. Try a version that keeps "name the exact fix" without making the Reviewer lenient, after T3.6 (richer schema).
+  - ~~Haiku practice check~~: dropped 2026-12-17 (DECISIONS D3–D5: reported numbers are local only). Moved to "Goals for Future Implementation".
+  - **Done when:** A, B and C have been run on practice with the tuned prompts on the local model and you're satisfied, or the time box (🟡 3 hours) runs out.
 - [ ] **T4.5 Freeze.**
-  - Set the config to Haiku. Commit everything and tag `eval-freeze`.
-  - Estimate the final run's cost from the Haiku logs (EVAL §9).
-  - **Done when:** the tag exists and the cost estimate fits the budget.
+  - Record the frozen config (local model `qwen2.5-coder:14b`, schema style, retry limit, token cap). Commit everything and tag `eval-freeze`.
+  - Estimate the final run's **time** from the practice logs (EVAL §9): seconds per question × 100 × 3 setups. Cost is $0.
+  - **Done when:** the tag exists and the time estimate is written down.
 
 **Understand:** Why does the same SQL Writer prompt have to be used in A, B and C?
 
@@ -223,3 +224,12 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [ ] **T8.4** Draft resume bullets **only from the real measured results**.
 
 **Done when:** someone else could read the README, rerun the evaluation, and understand the findings.
+
+---
+
+## Goals for Future Implementation
+
+Out of scope unless Grace asks (CLAUDE.md rule 7).
+
+- **Claude Haiku 5.5 run** (moved here 2026-12-17, DECISIONS D3–D5). The provider code already exists in `llm.py` (thinking off, effort `medium`). Steps: buy the $5 credit; run A, B and C on practice once (~2,000+ calls, so ask first); retune if needed; measure the real cost per question; then a test run with Haiku, reported next to the local numbers. Optionally test thinking on at low effort for the Reviewer (D10).
+- **Autonomous-agent comparison** (DECISIONS D1): one LLM with database tools choosing its own steps, compared with the fixed workflow.

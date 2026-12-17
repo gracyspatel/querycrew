@@ -1,0 +1,42 @@
+{
+  "n": 30,
+  "correct": 6,
+  "ex": 0.2,
+  "ex_by_db": {
+    "california_schools": {
+      "n": 11,
+      "correct": 1,
+      "ex": 0.09090909090909091
+    },
+    "student_club": {
+      "n": 8,
+      "correct": 0,
+      "ex": 0.0
+    },
+    "superhero": {
+      "n": 11,
+      "correct": 5,
+      "ex": 0.45454545454545453
+    }
+  },
+  "status": {
+    "answered": 22,
+    "gave_up": 7,
+    "failed": 1
+  },
+  "float_near_misses": 1,
+  "calls_per_q": 5.033333333333333,
+  "input_tokens_per_q": 17618.733333333334,
+  "output_tokens_per_q": 1098.7,
+  "cost_per_q_usd": 0.0,
+  "total_cost_usd": 0.0,
+  "latency_mean_s": 102.57506666666667,
+  "latency_median_s": 78.235,
+  "setup": "C",
+  "split": "practice",
+  "provider": "ollama",
+  "model": "qwen2.5-coder:14b",
+  "schema_style": "rich",
+  "results_file": "C_practice_20261217-142154.jsonl",
+  "max_call_input_tokens": 7093
+}

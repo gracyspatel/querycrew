@@ -10,6 +10,8 @@ from typing import Callable, Literal
 
 from langgraph.graph import END, START, StateGraph
 
+from querycrew.agents.explainer import make_explainer
+from querycrew.agents.planner import make_planner
 from querycrew.agents.reviewer import make_reviewer
 from querycrew.agents.sql_writer import make_sql_writer
 from querycrew.config import Config
@@ -65,6 +67,12 @@ def finish(state: QueryState) -> dict:
 
 
 # --- Routing ----------------------------------------------------------------------------
+
+
+def route_after_planner(state: QueryState) -> Literal["sql_writer", "finish"]:
+    """Setup C: a Planner hard failure skips straight to finish (and then the Explainer,
+    which gives the fixed "failed" message); otherwise the SQL Writer starts."""
+    return "finish" if state.get("status") == "failed" else "sql_writer"
 
 
 def route_after_writer(state: QueryState) -> Literal["executor", "finish"]:
@@ -153,4 +161,27 @@ def build_setup_b(llm: LLM, cfg: Config):
     graph.add_conditional_edges("executor", route_after_executor, ["sql_writer", "reviewer", "finish"])
     graph.add_conditional_edges("reviewer", route_after_reviewer, ["sql_writer", "finish"])
     graph.add_edge("finish", END)
+    return graph.compile()
+
+
+def build_setup_c(llm: LLM, cfg: Config):
+    """Setup C (DESIGN §7), the full crew: Planner -> [Setup B's loop] -> finish -> Explainer.
+
+    The SQL Writer / Executor / Reviewer loop and its routing are exactly Setup B's; the
+    plan is passed to the Writer and the Reviewer through their `plan` prompt blocks.
+    The Explainer runs after finish, so it knows the final status (DESIGN §3.4)."""
+    graph = StateGraph(QueryState)
+    graph.add_node("planner", make_planner(llm))
+    graph.add_node("sql_writer", make_sql_writer(llm))
+    graph.add_node("executor", make_executor_node(cfg))
+    graph.add_node("reviewer", make_reviewer(llm))
+    graph.add_node("finish", finish)
+    graph.add_node("explainer", make_explainer(llm))
+    graph.add_edge(START, "planner")
+    graph.add_conditional_edges("planner", route_after_planner, ["sql_writer", "finish"])
+    graph.add_conditional_edges("sql_writer", route_after_writer, ["executor", "finish"])
+    graph.add_conditional_edges("executor", route_after_executor, ["sql_writer", "reviewer", "finish"])
+    graph.add_conditional_edges("reviewer", route_after_reviewer, ["sql_writer", "finish"])
+    graph.add_edge("finish", "explainer")
+    graph.add_edge("explainer", END)
     return graph.compile()

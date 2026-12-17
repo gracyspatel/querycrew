@@ -10,7 +10,7 @@ import uuid
 from typing import Any
 
 from querycrew.config import Config
-from querycrew.graph import build_setup_a, build_setup_b
+from querycrew.graph import build_setup_a, build_setup_b, build_setup_c
 from querycrew.llm import LLM
 from querycrew.schema import db_path, schema_for
 from querycrew.state import QueryState, Setup
@@ -25,7 +25,7 @@ def build_graph(setup: Setup, llm: LLM, cfg: Config):
     if setup == "B":
         return build_setup_b(llm, cfg)
     if setup == "C":
-        raise NotImplementedError("Setup C is not built yet (Stage 4).")
+        return build_setup_c(llm, cfg)
     raise ValueError(f"Unknown setup {setup!r}; use one of {SETUPS}.")
 
 

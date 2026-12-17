@@ -148,3 +148,13 @@ def test_record_has_no_answer_check_without_an_answer(cfg):
     history = [Attempt(attempt=1, sql="SELECT COUNT(*) FROM member", row_count=1)]
     record = build_record(QUESTION, "practice", final_state(history), 1.0, cfg)
     assert record["answer_unsupported_numbers"] is None  # Setups A and B have no final_answer
+
+
+def test_summary_counts_explainer_diagnostics():
+    records = [dict(rec("x", True, 1.0), answer_unsupported_numbers=[], explainer_error=None),
+               dict(rec("x", False, 1.0), answer_unsupported_numbers=["7"], explainer_error=None),
+               dict(rec("x", False, 1.0), answer_unsupported_numbers=None, explainer_error="Explainer: down"),
+               rec("x", False, 1.0)]  # an older record without the fields
+    summary = summarize(records)
+    assert (summary["answers_checked"], summary["answers_with_unsupported_numbers"],
+            summary["explainer_errors"]) == (2, 1, 1)
