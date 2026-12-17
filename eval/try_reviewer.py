@@ -25,7 +25,7 @@ from querycrew.agents.reviewer import make_reviewer  # noqa: E402
 from querycrew.config import load_config  # noqa: E402
 from querycrew.executor import execute  # noqa: E402
 from querycrew.llm import make_llm  # noqa: E402
-from querycrew.schema import db_path, schema_text  # noqa: E402
+from querycrew.schema import db_path, schema_for  # noqa: E402
 from querycrew.state import Attempt  # noqa: E402
 
 PRACTICE = REPO_ROOT / "data/splits/practice.json"  # practice only, by design
@@ -38,7 +38,7 @@ def review(reviewer, question: dict, sql: str, cfg) -> tuple[str, str, str | Non
     if not result.ok:
         raise RuntimeError(f"q{question['question_id']}: SQL did not run: {result.exec_error}")
     state = {"question": question["question"], "hint": question["evidence"] or None,
-             "schema_text": schema_text(path), "sql": sql, "exec_result": result, "attempt": 1,
+             "schema_text": schema_for(path, cfg.schema_style), "sql": sql, "exec_result": result, "attempt": 1,
              "history": [Attempt(attempt=1, sql=sql, row_count=result.row_count)], "llm_calls": []}
     update = reviewer(state)
     if update.get("status") == "failed":

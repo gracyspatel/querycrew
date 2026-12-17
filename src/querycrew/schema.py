@@ -1,12 +1,17 @@
 """What the LLM agents see about a database (DESIGN.md §5).
 
-`schema_text` is the database's own `CREATE TABLE` statements, read from
-`sqlite_master` through a read-only connection, unchanged and in the order the
-database stores them. No sample rows. It is identical for every setup.
+Two styles, chosen by config (`SCHEMA_STYLE`); every setup in a run gets the same one:
+- plain: the database's own `CREATE TABLE` statements, read from `sqlite_master`
+  through a read-only connection, unchanged and in stored order.
+- rich (T3.6): the same statements, each followed by SQL comment lines, one per
+  column: BIRD's column description and value notes, plus the column's most
+  frequent values. Being comments, they keep the text valid SQL, so
+  `schema_names` still parses it.
 """
 
 from __future__ import annotations
 
+import csv
 import difflib
 import re
 import sqlite3
@@ -21,21 +26,127 @@ def db_path(data_dir: Path, db_id: str) -> Path:
     return Path(data_dir) / "dev_databases" / db_id / f"{db_id}.sqlite"
 
 
+_TABLES_SQL = (
+    "SELECT name, sql FROM sqlite_master "
+    "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL "
+    "ORDER BY rowid"
+)
+EXAMPLES_PER_COLUMN = 3
+MAX_EXAMPLE_CHARS = 40
+MAX_NOTE_CHARS = 200
+
+
+def _check_file(path: Path) -> None:
+    if not path.is_file():
+        raise FileNotFoundError(f"Database file not found: {path}")
+
+
 def schema_text(path: str | Path) -> str:
     """Return the CREATE TABLE statements of every user table, separated by blank lines."""
     path = Path(path)
-    if not path.is_file():
-        raise FileNotFoundError(f"Database file not found: {path}")
+    _check_file(path)
     conn = connect_read_only(path)
     try:
-        rows = conn.execute(
-            "SELECT sql FROM sqlite_master "
-            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL "
-            "ORDER BY rowid"
-        ).fetchall()
+        rows = conn.execute(_TABLES_SQL).fetchall()
     finally:
         conn.close()
-    return "\n\n".join(sql.strip() + ";" for (sql,) in rows)
+    return "\n\n".join(sql.strip() + ";" for _, sql in rows)
+
+
+# --- Rich style (T3.6) -------------------------------------------------------------------
+
+
+def _clean(text: str | None) -> str:
+    """One line, BIRD's "commonsense evidence:" label removed."""
+    text = re.sub(r"commonsense (evidence|reasoning)\s*:?", "", text or "", flags=re.IGNORECASE)
+    return " ".join(text.split())
+
+
+def _same_words(a: str, b: str) -> bool:
+    """True if a description only repeats the column name (case, spaces, _ ignored)."""
+    return re.sub(r"[\s_]", "", a.lower()) == re.sub(r"[\s_]", "", b.lower())
+
+
+def _shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
+
+
+def read_descriptions(folder: Path, table: str) -> dict[str, dict[str, str]]:
+    """BIRD's <folder>/<table>.csv as {column name in lower case: row}; {} if there is no file.
+    File names may differ in case from table names; most files are UTF-8 (some with a
+    byte-order mark), a few are Latin-1."""
+    files = {f.stem.lower(): f for f in folder.glob("*.csv")} if folder.is_dir() else {}
+    file = files.get(table.lower())
+    if file is None:
+        return {}
+    raw = file.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1")
+    rows = csv.DictReader(text.splitlines(keepends=True))
+    return {(r.get("original_column_name") or "").strip().lower(): r for r in rows}
+
+
+def _examples(conn: sqlite3.Connection, table: str, column: str) -> str:
+    """The column's most frequent non-NULL values (ties broken by value, so the text is stable)."""
+    rows = conn.execute(
+        f'SELECT "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL '
+        f'GROUP BY "{column}" ORDER BY COUNT(*) DESC, "{column}" LIMIT {EXAMPLES_PER_COLUMN}'
+    ).fetchall()
+    return ", ".join(
+        repr(_shorten(v, MAX_EXAMPLE_CHARS) if isinstance(v, str) else v) for (v,) in rows
+    )
+
+
+def column_note(column: str, row: dict[str, str], examples: str) -> str:
+    """One comment line, e.g. `--   "status": the status of the event. Examples: 'Open', 'Closed'`."""
+    parts = []
+    description = _clean(row.get("column_description"))
+    if description and not _same_words(description, column):
+        parts.append(description.rstrip("."))
+    values = _clean(row.get("value_description"))
+    if values:
+        parts.append(_shorten(values, MAX_NOTE_CHARS).rstrip("."))
+    if examples:
+        parts.append(f"Examples: {examples}")
+    return f'--   "{column}"' + (": " + ". ".join(parts) if parts else "")
+
+
+@lru_cache(maxsize=16)
+def _rich_schema_text(path: Path) -> str:
+    folder = path.parent / "database_description"
+    conn = connect_read_only(path)
+    try:
+        blocks = []
+        for table, sql in conn.execute(_TABLES_SQL).fetchall():
+            notes = read_descriptions(folder, table)
+            columns = [r[1] for r in conn.execute(f'PRAGMA table_info("{table}")')]
+            lines = [sql.strip() + ";", f"-- Columns of {table}:"]
+            lines += [
+                column_note(c, notes.get(c.lower(), {}), _examples(conn, table, c)) for c in columns
+            ]
+            blocks.append("\n".join(lines))
+    finally:
+        conn.close()
+    return "\n\n".join(blocks)
+
+
+def rich_schema_text(path: str | Path) -> str:
+    """CREATE TABLE statements plus one comment line per column (description, value notes,
+    most frequent values). Cached per database file: it is the same for every question."""
+    path = Path(path).resolve()
+    _check_file(path)
+    return _rich_schema_text(path)
+
+
+def schema_for(path: str | Path, style: str) -> str:
+    """The schema text in the configured style ("plain" or "rich")."""
+    if style == "plain":
+        return schema_text(path)
+    if style == "rich":
+        return rich_schema_text(path)
+    raise ValueError(f"Unknown schema style {style!r}; use 'plain' or 'rich'.")
 
 
 @lru_cache(maxsize=32)

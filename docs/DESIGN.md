@@ -148,12 +148,21 @@ Every LLM agent:
 
 ---
 
-## 5. What the LLM sees about the database 🟡
+## 5. What the LLM sees about the database ✅
 
-- **`schema_text`:** the `CREATE TABLE` statements for the database (table names, columns, types, keys). It is identical for every setup.
-- **No sample rows in v1.** Schema exploration is listed as a future goal.
-- **Implementation (T2.4, `src/querycrew/schema.py`):** the database's own `CREATE TABLE` statements from `sqlite_master`, unchanged, in stored order, read through a read-only connection. Internal `sqlite_*` tables and indexes are left out.
-- **Kept plain for now (decided 2026-12-16):** BIRD also ships column descriptions (`database_description/*.csv`). Adding them is a T4.4 option, tested on practice only. If adopted, it applies to every setup.
+- **`schema_text`:** one text describing the database, in the style set by `SCHEMA_STYLE` (config). It is identical for every setup in a run.
+- **`rich` (default, decided 2026-12-17, T3.6):** each table's `CREATE TABLE` statement, unchanged, followed by SQL comment lines, one per column:
+  - BIRD's column description (`database_description/<table>.csv`), left out when it only repeats the column name;
+  - BIRD's value notes, on one line, with the "commonsense evidence:" label removed, cut to 200 characters;
+  - the column's 3 most frequent non-NULL values (ties broken by value, so the text is stable), each cut to 40 characters.
+
+  Example: `--   "event_status": the status of the event. Closed / Open/ Planning ... Examples: 'Open', 'Closed', 'Planning'`
+  - *Why:* many failures were about the data, not SQL: exact value spellings (`'Closed'`, not `'closed'`), placeholder values (`'-'`), code formats, and which table holds a column. BIRD's own baselines give the model column descriptions.
+  - *Kept valid SQL:* the additions are comments, so `schema.schema_names` (used by the similar-name hint, §3.2) still parses the text.
+  - *Size:* about 1.6K (`superhero`), 2.4K (`student_club`) and 4.5K (`california_schools`) tokens, vs. 0.6–1K plain. The largest single prompt is logged per run (`max_call_input_tokens`) to check it stays under `num_ctx` (DECISIONS D4).
+  - *Considered:* descriptions only, without example values. Examples were kept: they show value spellings and formats that descriptions often don't. They are generic frequent values from the database, not answers.
+- **`plain`:** the database's own `CREATE TABLE` statements from `sqlite_master`, unchanged, in stored order (T2.4). Reproduces the results recorded before T3.6.
+- Both are read through a read-only connection; internal `sqlite_*` tables and indexes are left out. The rich text is computed once per database and cached.
 - **Long schemas:** if a schema is very long, prefer BIRD databases with smaller schemas (DECISIONS D6) rather than trimming schemas differently per setup.
 
 ---

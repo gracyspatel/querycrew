@@ -68,6 +68,7 @@ def test_record_scores_every_executed_attempt(cfg):
     assert record["reviewer_verdicts"] == ["reject", "approve"]
     assert record["attempt_verdicts"] == ["reject", None, "approve"]  # one per attempt, for the 2x2
     assert record["n_llm_calls"] == 3 and record["input_tokens"] == 300
+    assert record["max_call_input_tokens"] == 100 and record["schema_style"] == cfg.schema_style
     assert record["cost_usd"] == pytest.approx(0.003) and record["latency_s"] == 1.234
     assert "question" not in record  # records never hold question text
 

@@ -3,7 +3,7 @@
 This file records every project-level decision: what was chosen, why, what else was considered, and what is still open.
 It is the source of truth for the coding agent. If code and this file disagree, this file wins until it is updated.
 
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-17
 **Owner:** Grace Patel
 
 **Status labels**
@@ -138,6 +138,7 @@ If USC credits arrive, they reduce the out-of-pocket cost but don't change this 
 - **Source:** BIRD **Mini-Dev** (SQLite version): 500 curated examples over 11 databases. See `docs/EVAL.md` §2.
 - **Version:** the 2026 update (questions from Hugging Face). It is essentially a new, much harder question set than the 2024/2025 releases: 92% of questions are labelled "challenging". Details: `docs/EVAL.md` §2.1.
 - **Databases:** `student_club` (37), `superhero` (50), `california_schools` (49): **136 questions** in total. Schemas are short (~550–980 tokens as plain `CREATE TABLE`).
+  - *Note (2026-12-17, T3.6):* the agents now see a richer schema by default (column descriptions and example values, DESIGN §5): about 1.6K–4.5K tokens per database.
 - **Practice set:** ~30 questions, used for prompt tuning and debugging.
 - **Test set:** ~100 questions, used once for the final comparison.
 - **Results are reported by database, not by difficulty (changed 2026-12-03):** our subset has only 2 simple and 11 moderate questions, too few for a per-difficulty score to mean anything.
@@ -258,6 +259,7 @@ Hints: see D13.
 
 | Date | Change |
 |------|--------|
+| 2026-12-17 | D6 note: the default schema text now includes BIRD column descriptions and example values (T3.6; DESIGN §5), about 1.6K–4.5K tokens per database. Same for every setup, so D10 is unchanged. |
 | 2026-12-15 | D10: Claude effort level set to `medium` (thinking off), as `CLAUDE_EFFORT` in config (T2.1). |
 | 2026-12-15 | D10: the scorer runs gold SQL with a 30 s timeout; agent queries keep 10 s (one gold query takes ~7.6 s, found in T1.5). T2.2 (Executor) was built before T1.5, so the gold check uses the real Executor. |
 | 2026-12-03 | T1.3 findings. D6: the 2026 Mini-Dev release is used; the 3 databases are kept (136 questions); results are reported by database instead of by difficulty, since 92% of questions are "challenging". D10: the scoring rule now matches BIRD's strict EX (no float rounding; float near-misses logged as a diagnostic). D4: `num_ctx` 16,384 confirmed. D7 verified. |

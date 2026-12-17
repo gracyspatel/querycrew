@@ -12,7 +12,7 @@ from typing import Any
 from querycrew.config import Config
 from querycrew.graph import build_setup_a, build_setup_b
 from querycrew.llm import LLM
-from querycrew.schema import db_path, schema_text
+from querycrew.schema import db_path, schema_for
 from querycrew.state import QueryState, Setup
 
 SETUPS: tuple[Setup, ...] = ("A", "B", "C")
@@ -36,7 +36,7 @@ def initial_state(question: dict[str, Any], setup: Setup, cfg: Config) -> QueryS
         setup=setup,
         question=question["question"],
         db_id=question["db_id"],
-        schema_text=schema_text(db_path(cfg.data_dir, question["db_id"])),
+        schema_text=schema_for(db_path(cfg.data_dir, question["db_id"]), cfg.schema_style),
         hint=question.get("evidence") or None,  # empty hint -> no hint block (D13)
         attempt=0,
         max_attempts=1 if setup == "A" else cfg.max_attempts,  # A never retries (DESIGN §7)

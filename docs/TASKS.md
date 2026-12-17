@@ -145,8 +145,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - *Grace's decision:* keep 1 and 2; **revert 3** for now (kept on record to revisit in T4.4).
   - *Kept version (1+2), 2026-12-17:* EX 4/30, the same questions as before T3.5; 4.07 calls/q (was 4.83), same Reviewer counts. Cheaper, answers unchanged.
   - *Checklist Reviewer (2026-12-17, Grace's decision: keep):* the Reviewer lists each requirement with evidence; code decides the verdict and builds the feedback. Judged alone on 25 practice questions: false rejections 7 → 2, false approvals 7 → 9. In Setup B: EX 4/30 (q48 gained, q313 lost), 3.47 calls/q, output tokens +70%, false approvals in the loop 22% → 41%. Details in EVAL §7.1; tie handling and false approvals to revisit in T4.4.
-- [ ] **T3.6 Richer schema text (all setups).**
+- [x] **T3.6 Richer schema text (all setups).**
   - Add BIRD column descriptions and a few sample values per column to `schema_text`; re-run A and B on practice.
+  - *Done 2026-12-17:* `schema.rich_schema_text` and config `SCHEMA_STYLE=plain|rich` (default rich; DESIGN §5). Practice (Ollama): A 3/30 (unchanged), **B 8/30** (was 4/30): 5 rescues, 0 breaks vs A. ~3.3× the input tokens; largest prompt 6,996 tokens. Details in EVAL §7.1.
+
+**Stage 3 results:** summary in EVAL §7.2 (practice, local model): Setup B 8/30 vs Setup A 3/30 with the rich schema (5 rescues, 0 breaks).
 
 **Understand:** What are rescue rate and break rate, and why do you need both?
 

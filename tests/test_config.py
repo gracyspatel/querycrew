@@ -13,6 +13,8 @@ def test_defaults_match_decisions():
     assert cfg.max_attempts == 3
     assert (cfg.exec_timeout_s, cfg.gold_timeout_s) == (10.0, 30.0)
     assert cfg.data_dir == REPO_ROOT / "data/raw"
+    assert cfg.schema_style == "rich"  # T3.6
+    assert load_config({"SCHEMA_STYLE": "plain"}).schema_style == "plain"
 
 
 def test_anthropic_provider_uses_claude_model():
@@ -44,6 +46,7 @@ def test_key_error_message_never_contains_the_key():
         {"MAX_ATTEMPTS": "0"},
         {"OLLAMA_NUM_CTX": "2048"},  # below Ollama's default would cut prompts
         {"EXEC_TIMEOUT_S": "-1"},
+        {"SCHEMA_STYLE": "fancy"},
     ],
 )
 def test_bad_values_fail_clearly(env):

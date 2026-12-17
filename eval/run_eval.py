@@ -140,6 +140,8 @@ def build_record(
         "attempt_correct": [s.correct if s else None for s in scores],  # None = did not execute
         "n_llm_calls": len(calls),
         "input_tokens": sum(c.input_tokens for c in calls),
+        "max_call_input_tokens": max((c.input_tokens for c in calls), default=0),  # context check
+        "schema_style": cfg.schema_style,
         "output_tokens": sum(c.output_tokens for c in calls),
         "cost_usd": sum(c.cost_usd for c in calls),
         "latency_s": round(latency_s, 3),
@@ -253,7 +255,8 @@ def main(argv: list[str] | None = None) -> None:
 
     summary = summarize(records)
     summary.update(setup=args.setup, split=args.split, provider=llm.provider, model=llm.model,
-                   results_file=results_path.name)
+                   schema_style=cfg.schema_style, results_file=results_path.name,
+                   max_call_input_tokens=max((r["max_call_input_tokens"] for r in records), default=0))
     summary_path = results_path.with_name(results_path.stem + "_summary.json")
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")
 
@@ -265,6 +268,8 @@ def main(argv: list[str] | None = None) -> None:
           f"{summary['input_tokens_per_q']:.0f} in / {summary['output_tokens_per_q']:.0f} out tokens, "
           f"${summary['cost_per_q_usd']:.6f}; latency mean {summary['latency_mean_s']:.1f}s, "
           f"median {summary['latency_median_s']:.1f}s")
+    print(f"Schema: {cfg.schema_style}; largest single prompt: {summary['max_call_input_tokens']} tokens "
+          f"(num_ctx {cfg.ollama_num_ctx})")
     print(f"Total cost: ${summary['total_cost_usd']:.6f}  Summary: {summary_path.relative_to(REPO_ROOT)}")
 
 

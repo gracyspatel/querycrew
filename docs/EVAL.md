@@ -284,6 +284,63 @@ These track progress during development. They use the local model, so they are n
 - Output is ~70% longer. Estimated Haiku cost (assumption): ~$0.00079/q vs ~$0.00069/q.
 - Both remaining false rejections when judged alone were about ties ("list all tied rows" when the result has no tie). To revisit in T4.4, with the false-approval rate.
 
+**Rich schema (T3.6, 2026-12-17, default).** Column descriptions and example values in the schema text, for every setup (DESIGN §5). Files: A `eval/results/A_practice_20261217-113619.jsonl`, B `eval/results/B_practice_20261217-114138.jsonl` (+ `_summary.json`). Setup B uses the checklist Reviewer.
+
+| | EX | california_schools | student_club | superhero | calls/q | input tok/q | output tok/q | latency mean | largest prompt |
+|---|---|---|---|---|---|---|---|---|---|
+| A, plain | 3/30 | 0/11 | 1/8 | 2/11 | 1.00 | 919 | 97 | 7.0 s | 1,431 |
+| **A, rich** | **3/30** | 1/11 | 1/8 | 1/11 | 1.00 | 3,480 | 95 | 10.4 s | 5,597 |
+| B, plain (checklist) | 4/30 | 1/11 | 1/8 | 2/11 | 3.47 | 4,312 | 712 | 51.7 s | |
+| **B, rich (checklist)** | **8/30 = 26.7%** | 2/11 | 2/8 | 4/11 | 3.60 | 14,392 | 730 | 30.9 s | 6,996 |
+
+- **A:** the rich schema doesn't change the score (gained q31, lost q351).
+- **B vs A, both rich (paired):** both right 3; only B 5 (q48, q299, q340, q356, q371); only A 0. **5 rescues, 0 breaks.** The first clear loop effect so far, but 5-vs-0 on 30 practice questions is still weak evidence (exact two-sided sign test p ≈ 0.06), and these prompts were developed on practice.
+- **B loop:** retry 16/30, rescue 5/30, break 0/30, give-up 7/30. Reviewer: 0 false rejections (0/8), false approvals 15/39 = 38.5%.
+- **Reading:** with real value spellings and column meanings in view, the Writer can act on the Reviewer's feedback (e.g. q299 failed every time on `'closed'` vs `'Closed'` before). The schema alone doesn't help a single call; the loop plus the schema does.
+- **Cost:** ~3.3× B's input tokens. Estimated Haiku cost (assumption): ~$0.0018/q for B, ~$0.0004/q for A. Largest prompt 6,996 tokens, well under `num_ctx` 16,384 (DECISIONS D4).
+
+### 7.2 Stage 3 results summary (practice set, local model; 2026-12-17)
+
+**Scope.** All numbers: the 30 practice questions, local development model `qwen2.5-coder:14b` (temperature 0), strict BIRD EX. They are development results, not reported results: prompts were developed on these same questions, and the reported numbers come from the one-time Haiku test run (Stage 5).
+
+**What Stage 3 built.**
+- **Reviewer (T3.1, checklist version since 2026-12-17):** lists each requirement of the question and hint with evidence; code turns unmet requirements into the verdict and feedback.
+- **Routing (T3.2) and the Setup B graph (T3.3):** Writer → Executor → Reviewer with at most 3 attempts (DECISIONS D11).
+- **Loop fixes (T3.5):** duplicate-query guard, similar-name hint after a missing column or table, and a stop when the Writer keeps repeating itself.
+- **Measurement (T3.4):** `eval/compare.py` for rescue / break / give-up rates, the Reviewer 2×2 table and paired A-vs-B comparison; `eval/try_reviewer.py --out` to compare Reviewer versions.
+- **Rich schema (T3.6):** column descriptions and example values for every setup (DESIGN §5).
+
+**Progression (EX on 30 practice questions).**
+
+| Step | Setup A | Setup B | B calls/q | B input tok/q | B rescues / breaks vs A |
+|---|---|---|---|---|---|
+| Baseline (T2.6, T3.4) | 3/30 | 4/30 | 4.83 | 5,705 | 1 / 0 |
+| Loop fixes kept (T3.5) | 3/30 | 4/30 | 4.07 | 4,838 | 1 / 0 |
+| Checklist Reviewer | 3/30 | 4/30 | 3.47 | 4,312 | 1 / 0 |
+| **Rich schema (T3.6)** | **3/30** | **8/30 = 26.7%** | 3.60 | 14,392 | **5 / 0** |
+
+Tried and reverted: stricter Reviewer feedback rules (T3.5 change 3): B 3/30, more lenient Reviewer.
+
+**Reviewer quality.**
+- Judged alone (25 practice questions, gold result vs Setup A's wrong result): old Reviewer 36/50 correct calls (7 false rejections, 7 false approvals); checklist Reviewer 39/50 (2 false rejections, 9 false approvals).
+- Inside Setup B with the rich schema: 0/8 false rejections, 15/39 false approvals (38.5%).
+
+**Main findings.**
+1. **The loop only helps when the Writer can act on the feedback.** With the plain schema, the Reviewer caught most wrong results but the Writer fixed about 1 in 27. With real value spellings and column meanings in the schema, B fixed 5 questions and broke none (e.g. q299: `'closed'` vs `'Closed'`).
+2. **The rich schema alone does not help a single call** (A stayed at 3/30).
+3. **Cheap wins:** the duplicate guard and stuck-loop stop cut calls ~16% without changing any answer.
+4. **Reviewer trade-off:** the checklist almost never rejects a correct result (important once accuracy rises), but lets ~40% of wrong results through inside the loop.
+
+**Limitations (to state in the write-up).**
+- 30 questions: one question = 3.3 points. B vs A with the rich schema is 5 rescues vs 0 breaks (exact two-sided sign test p ≈ 0.06): suggestive, not conclusive.
+- Prompts and design choices were made on these same 30 questions, so these numbers are optimistic.
+- Local 14B model, not the reported model; the Haiku practice check (T4.4) tests whether the findings carry over.
+- `california_schools` stays hardest (2/11 at best).
+
+**Cost (estimates for Haiku, from local token counts; assumption).** A ≈ $0.0004/q, B ≈ $0.0018/q with the rich schema. For 100 test questions × 3 setups this stays well under $1. Real cost is measured in T4.4.
+
+**Open for Stage 4 / T4.4.** Checklist false approvals and "ties" false rejections; the reverted feedback rules; whether Haiku with thinking at low effort helps the Reviewer (DECISIONS D10).
+
 ---
 
 ## 8. Failure analysis ✅

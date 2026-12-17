@@ -21,7 +21,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from querycrew.agents.sql_writer import make_sql_writer  # noqa: E402
 from querycrew.config import load_config  # noqa: E402
 from querycrew.llm import make_llm  # noqa: E402
-from querycrew.schema import db_path, schema_text  # noqa: E402
+from querycrew.schema import db_path, schema_for  # noqa: E402
 from querycrew.scorer import score  # noqa: E402
 
 PRACTICE = REPO_ROOT / "data/splits/practice.json"  # practice only, by design
@@ -41,7 +41,7 @@ def main() -> None:
     for q in json.loads(PRACTICE.read_text())[:n]:
         path = db_path(cfg.data_dir, q["db_id"])
         state = {"question": q["question"], "hint": q["evidence"] or None,
-                 "schema_text": schema_text(path), "attempt": 0, "history": [], "llm_calls": []}
+                 "schema_text": schema_for(path, cfg.schema_style), "attempt": 0, "history": [], "llm_calls": []}
         update = writer(state)
         print(f"[{q['question_id']}] {q['db_id']}: {q['question']}")
         print(f"  hint: {q['evidence'] or '(none)'}")

@@ -20,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 Provider = Literal["ollama", "anthropic", "fake"]
 # Thinking can be turned off on Haiku 5.5 only at effort "high" or below (DECISIONS D10).
 Effort = Literal["low", "medium", "high"]
+SchemaStyle = Literal["plain", "rich"]  # DESIGN §5; rich adds descriptions and examples (T3.6)
 
 PLACEHOLDER_KEY = "your-api-key-here"  # the value in .env.example
 
@@ -42,6 +43,7 @@ class Config:
     exec_timeout_s: float = 10.0  # DECISIONS D10, agent queries
     gold_timeout_s: float = 30.0  # DECISIONS D10, gold queries in the scorer
     preview_rows: int = 20
+    schema_style: SchemaStyle = "rich"
     data_dir: Path = REPO_ROOT / "data/raw"
 
     @property
@@ -99,5 +101,6 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         exec_timeout_s=_number(env, "EXEC_TIMEOUT_S", d.exec_timeout_s, float, 0.1),
         gold_timeout_s=_number(env, "GOLD_TIMEOUT_S", d.gold_timeout_s, float, 0.1),
         preview_rows=int(_number(env, "PREVIEW_ROWS", d.preview_rows, int, 1)),
+        schema_style=_choice(env, "SCHEMA_STYLE", get_args(SchemaStyle), d.schema_style),  # type: ignore[arg-type]
         data_dir=data_dir if data_dir.is_absolute() else REPO_ROOT / data_dir,
     )
