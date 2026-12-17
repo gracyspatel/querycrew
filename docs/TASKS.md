@@ -157,9 +157,10 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 4: Full crew (Setup C) and freeze
 
-- [ ] **T4.1 Planner.**
+- [x] **T4.1 Planner.**
   - Prompt plus node (DESIGN §3.1); structured plan with assumptions.
   - **Done when:** plans for 3 practice questions reference only real tables.
+  - *Done 2026-12-17:* `agents/planner.py` with a code table check (one re-ask, then fail); 14 FakeLLM tests. `eval/try_planner.py --n 3` (Ollama, rich schema, practice q0, q9, q10): all tables real, and every plan covers the tables the gold SQL uses (3/3); 1 call each, ~5.5K in / ~280 out tokens.
 - [ ] **T4.2 Explainer.**
   - Prompt plus node (DESIGN §3.4); handles both `answered` and `gave_up`.
   - **Done when:** the answers use only values from the result and state the assumptions.

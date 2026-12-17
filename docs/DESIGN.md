@@ -87,6 +87,11 @@ Every LLM agent:
 - **Rules:**
   - Use only tables and columns that exist in `schema_text`.
   - Record every ambiguity resolution as an assumption.
+- **Implementation (T4.1, decided 2026-12-17; `agents/planner.py`, `prompts/planner.md`):**
+  - Output via `ask_structured` with a separate `PlannerOutput` model (no docstring, `extra="forbid"`), converted to `state.Plan`. The node returns `plan`, `assumptions` and `llm_calls`.
+  - Steps are written in plain words naming exact columns and values; the prompt asks the Planner to spell out conditions, rounding, output columns and tie handling, and to write values as the schema's examples show them.
+  - **Table check (code):** plan tables are matched to `schema_names(schema_text)` ignoring case and quotes, rewritten to the schema's spelling, and de-duplicated. Unknown tables → one re-ask naming them and listing the real tables; unknown again or an unusable reply → `status = "failed"` (same rule as invalid output twice). Column names in steps are not checked by code.
+  - A Planner failure ends the run (routing in T4.3); every call made is still logged.
 
 ### 3.2 SQL Writer (Setups A, B, C)
 - **Purpose:** produce one SQLite query that answers the question.
