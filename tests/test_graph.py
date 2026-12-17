@@ -110,9 +110,9 @@ def test_setup_a_writer_failure_skips_executor(cfg):
     assert [next(iter(s)) for s in steps] == ["sql_writer", "finish"]
 
 
-def test_setups_b_and_c_not_built_yet(cfg):
+def test_setup_c_not_built_yet(cfg):
     with pytest.raises(NotImplementedError):
-        build_graph("B", FakeLLM(), cfg)
+        build_graph("C", FakeLLM(), cfg)
 
 
 # --- T3.2: routing after the Executor (DESIGN §6, one case per table row) ------------------
@@ -215,3 +215,93 @@ def test_missing_database_fails_instead_of_retrying(cfg):
 def test_sql_error_stays_retryable(cfg):
     update = make_executor_node(cfg)({"sql": "SELECT nope FROM member", "db_id": "toy", "attempt": 1})
     assert "status" not in update
+
+
+# --- T3.3: Setup B, the retry loop end to end -------------------------------------------------
+
+
+GOOD = "SELECT COUNT(*) FROM member"
+BAD_COLUMN = "SELECT nope FROM member"
+
+
+def approve(reason="Counts all members."):
+    return json.dumps({"reason": reason, "verdict": "approve", "feedback": ""})
+
+
+def reject(feedback="Count the members instead of listing them."):
+    return json.dumps({"reason": "Wrong shape.", "verdict": "reject", "feedback": feedback})
+
+
+def by_role(writer, reviewer):
+    """A FakeLLM with a separate script per role (lists are consumed in order)."""
+    scripts = {"sql_writer": list(writer), "reviewer": list(reviewer)}
+
+    def answer(role, system, prompt):
+        if not scripts[role]:
+            raise AssertionError(f"unexpected extra {role} call")
+        return scripts[role].pop(0)
+
+    return FakeLLM(answer)
+
+
+def node_path(steps):
+    return [next(iter(step)) for step in steps]
+
+
+def run_b(cfg, llm):
+    return run_question(QUESTION, "B", llm, cfg)
+
+
+def test_setup_b_approve_first_time(cfg):
+    final, steps = run_b(cfg, by_role([reply(GOOD)], [approve()]))
+    assert node_path(steps) == ["sql_writer", "executor", "reviewer", "finish"]
+    assert final["status"] == "answered" and final["attempt"] == 1
+    assert len(final["llm_calls"]) == 2
+    assert final["history"][0].verdict == "approve" and final["history"][0].reason
+
+
+def test_setup_b_reject_then_approve_passes_feedback(cfg):
+    llm = by_role([reply("SELECT name FROM member"), reply(GOOD)], [reject(), approve()])
+    final, steps = run_b(cfg, llm)
+    assert node_path(steps) == ["sql_writer", "executor", "reviewer"] * 2 + ["finish"]
+    assert final["status"] == "answered" and final["attempt"] == 2
+    second_writer_prompt = [c.prompt for c in llm.calls if c.role == "sql_writer"][1]
+    assert "Count the members instead of listing them." in second_writer_prompt
+    assert "Attempt 1:\nSELECT name FROM member" in second_writer_prompt
+    assert [a.verdict for a in final["history"]] == ["reject", "approve"]
+
+
+def test_setup_b_database_error_skips_reviewer(cfg):
+    llm = by_role([reply(BAD_COLUMN), reply(GOOD)], [approve()])
+    final, steps = run_b(cfg, llm)
+    assert node_path(steps) == ["sql_writer", "executor", "sql_writer", "executor", "reviewer", "finish"]
+    assert final["status"] == "answered" and len(final["llm_calls"]) == 3
+    assert "no such column: nope" in [c.prompt for c in llm.calls if c.role == "sql_writer"][1]
+
+
+def test_setup_b_always_rejected_stops_at_three_attempts(cfg):
+    llm = by_role([reply(GOOD)] * 3, [reject()] * 3)  # a 4th call would raise
+    final, steps = run_b(cfg, llm)
+    assert node_path(steps) == ["sql_writer", "executor", "reviewer"] * 3 + ["finish"]
+    assert final["status"] == "gave_up" and final["attempt"] == 3 == final["max_attempts"]
+    assert len(final["llm_calls"]) == 6 and len(final["history"]) == 3
+
+
+def test_setup_b_always_database_error_stops_at_three(cfg):
+    llm = by_role([reply(BAD_COLUMN)] * 3, [])
+    final, steps = run_b(cfg, llm)
+    assert node_path(steps) == ["sql_writer", "executor"] * 3 + ["finish"]
+    assert final["status"] == "gave_up" and final["attempt"] == 3
+    assert all(c.role == "sql_writer" for c in llm.calls)
+
+
+def test_setup_b_reviewer_invalid_twice_fails(cfg):
+    final, steps = run_b(cfg, by_role([reply(GOOD)], ["nope", "still nope"]))
+    assert node_path(steps) == ["sql_writer", "executor", "reviewer", "finish"]
+    assert final["status"] == "failed" and "Reviewer returned invalid output twice" in final["error"]
+
+
+def test_setup_b_limit_comes_from_config(tmp_path, cfg):
+    cfg2 = Config(data_dir=cfg.data_dir, llm_provider="fake", max_attempts=2)
+    final, _ = run_question(QUESTION, "B", by_role([reply(GOOD)] * 2, [reject()] * 2), cfg2)
+    assert final["attempt"] == 2 and final["status"] == "gave_up"

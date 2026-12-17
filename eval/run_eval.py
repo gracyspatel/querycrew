@@ -2,6 +2,7 @@
 
     .venv/bin/python eval/run_eval.py --setup A --split practice
     .venv/bin/python eval/run_eval.py --setup A --split practice --limit 5
+    .venv/bin/python eval/run_eval.py --setup B --split practice --ids 9,10,16,24
 
 Writes, under eval/results/:
   <setup>_<split>_<timestamp>.jsonl          one record per question (EVAL §5), appended as it goes
@@ -61,11 +62,37 @@ def excluded_ids(path: Path = GOLD_CHECK) -> set[int]:
     return {q["question_id"] for q in data["questions"] if q["status"] != "ok"}
 
 
-def load_questions(split: str, limit: int | None) -> list[dict[str, Any]]:
+def parse_ids(text: str | None) -> list[int] | None:
+    """'9,10, 16' -> [9, 10, 16]."""
+    if not text:
+        return None
+    try:
+        return [int(part) for part in text.split(",") if part.strip()]
+    except ValueError:
+        raise SystemExit(f"--ids must be comma-separated question IDs, got {text!r}") from None
+
+
+def load_questions(split: str, limit: int | None, ids: list[int] | None = None) -> list[dict[str, Any]]:
     questions = json.loads((SPLITS_DIR / f"{split}.json").read_text())
     skip = excluded_ids()
     questions = [q for q in questions if q["question_id"] not in skip]
+    if ids is not None:
+        by_id = {q["question_id"]: q for q in questions}
+        missing = [i for i in ids if i not in by_id]
+        if missing:
+            raise SystemExit(f"Question IDs not in the {split} split (or excluded): {missing}")
+        questions = [by_id[i] for i in ids]
     return questions[:limit] if limit else questions
+
+
+def check_attempt_limit(final: QueryState) -> None:
+    """Safety net on top of the routing tests: a run must never exceed its attempt limit
+    (DECISIONS D11). If it did, the results would be wrong, so stop the whole run."""
+    if final.get("attempt", 0) > final["max_attempts"]:
+        raise RuntimeError(
+            f"{final['run_id']}: {final['attempt']} attempts > limit {final['max_attempts']}. "
+            "The graph wiring is broken; results are not valid."
+        )
 
 
 # --- One record per question ------------------------------------------------------------
@@ -75,6 +102,7 @@ def build_record(
     question: dict[str, Any], split: str, final: QueryState, latency_s: float, cfg: Config
 ) -> dict[str, Any]:
     """Score every executed attempt against the gold result (run once) and build the record."""
+    check_attempt_limit(final)
     path = db_path(cfg.data_dir, question["db_id"])
     history = final.get("history") or []
     gold = run_gold(question["SQL"], path, cfg.gold_timeout_s)
@@ -189,6 +217,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--setup", choices=SETUPS, required=True)
     parser.add_argument("--split", choices=("practice", "test"), required=True)
     parser.add_argument("--limit", type=int, default=None, help="only the first N questions")
+    parser.add_argument("--ids", default=None, help="only these question IDs, e.g. 9,10,16")
     parser.add_argument("--final-run", action="store_true", help="required for --split test")
     args = parser.parse_args(argv)
     check_split_allowed(args.split, args.final_run)
@@ -197,7 +226,7 @@ def main(argv: list[str] | None = None) -> None:
     cfg = load_config()
     llm = make_llm(cfg)
     graph = build_graph(args.setup, llm, cfg)
-    questions = load_questions(args.split, args.limit)
+    questions = load_questions(args.split, args.limit, parse_ids(args.ids))
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

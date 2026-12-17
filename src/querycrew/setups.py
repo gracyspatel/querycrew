@@ -10,7 +10,7 @@ import uuid
 from typing import Any
 
 from querycrew.config import Config
-from querycrew.graph import build_setup_a
+from querycrew.graph import build_setup_a, build_setup_b
 from querycrew.llm import LLM
 from querycrew.schema import db_path, schema_text
 from querycrew.state import QueryState, Setup
@@ -22,8 +22,10 @@ def build_graph(setup: Setup, llm: LLM, cfg: Config):
     """Return the compiled LangGraph graph for a setup."""
     if setup == "A":
         return build_setup_a(llm, cfg)
-    if setup in ("B", "C"):
-        raise NotImplementedError(f"Setup {setup} is not built yet (Stage 3 / Stage 4).")
+    if setup == "B":
+        return build_setup_b(llm, cfg)
+    if setup == "C":
+        raise NotImplementedError("Setup C is not built yet (Stage 4).")
     raise ValueError(f"Unknown setup {setup!r}; use one of {SETUPS}.")
 
 

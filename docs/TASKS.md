@@ -128,9 +128,11 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - After the Executor and after the Reviewer, with attempt counting and the give-up rule.
   - **Done when:** unit tests cover every row of both routing tables, including the retry limit.
   - *Done 2026-12-17:* `route_after_executor` and `route_after_reviewer` in `graph.py`; 23 new tests (every table row, both sides of the limit, hard failures, no state changes). A missing database now stops the run; Setup A uses the shared routing.
-- [ ] **T3.3 Setup B graph.**
+- [x] **T3.3 Setup B graph.**
   - Writer → Executor → Reviewer, with the loop; the SQL Writer sees the history and feedback.
   - **Done when:** a trace shows at least one real retry, and no run goes past 3 attempts.
+  - *Done 2026-12-17:* `build_setup_b` in `graph.py`; 7 loop-scenario tests (FakeLLM); `run_eval.py --ids` and an attempt-limit safety check. Real run (Ollama, practice q9, q10, q16, q24): every question retried, all stopped at exactly 3 attempts and gave up (0/4).
+  - ⚠️ *Finding:* the local Writer mostly **repeated the same SQL** on retries (1–2 distinct queries across 3 attempts), even with an explicit "no such column" error. The Reviewer's feedback was also often vague or aimed at the wrong cause. The loop works mechanically but rescued nothing here. Options are listed for Grace before T3.4.
 - [ ] **T3.4 Practice run for B.**
   - Run Setup B on practice; compute the rescue, break and give-up rates and the Reviewer 2×2 table (EVAL §6.3–6.4).
   - **Done when:** the numbers for A vs B on practice are recorded.

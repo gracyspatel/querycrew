@@ -10,6 +10,7 @@ from typing import Callable, Literal
 
 from langgraph.graph import END, START, StateGraph
 
+from querycrew.agents.reviewer import make_reviewer
 from querycrew.agents.sql_writer import make_sql_writer
 from querycrew.config import Config
 from querycrew.executor import execute
@@ -128,5 +129,24 @@ def build_setup_a(llm: LLM, cfg: Config):
     graph.add_edge(START, "sql_writer")
     graph.add_conditional_edges("sql_writer", route_after_writer, ["executor", "finish"])
     graph.add_conditional_edges("executor", route_after_executor, ["sql_writer", "finish"])
+    graph.add_edge("finish", END)
+    return graph.compile()
+
+
+def build_setup_b(llm: LLM, cfg: Config):
+    """Setup B (DESIGN §7): SQL Writer -> Executor -> Reviewer, with the retry loop.
+
+    Database errors go back to the Writer; Reviewer rejections go back to the Writer
+    with feedback; both use up attempts (max_attempts from config, DECISIONS D11).
+    The Writer sees every earlier attempt and the latest problem (DESIGN §3.2)."""
+    graph = StateGraph(QueryState)
+    graph.add_node("sql_writer", make_sql_writer(llm))
+    graph.add_node("executor", make_executor_node(cfg))
+    graph.add_node("reviewer", make_reviewer(llm))
+    graph.add_node("finish", finish)
+    graph.add_edge(START, "sql_writer")
+    graph.add_conditional_edges("sql_writer", route_after_writer, ["executor", "finish"])
+    graph.add_conditional_edges("executor", route_after_executor, ["sql_writer", "reviewer", "finish"])
+    graph.add_conditional_edges("reviewer", route_after_reviewer, ["sql_writer", "finish"])
     graph.add_edge("finish", END)
     return graph.compile()

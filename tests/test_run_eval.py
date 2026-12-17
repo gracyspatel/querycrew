@@ -36,7 +36,7 @@ def call(cost=0.001):
 
 
 def final_state(history, status="answered", calls=1):
-    return {"setup": "B", "run_id": "B-7-x", "status": status, "attempt": len(history),
+    return {"setup": "B", "run_id": "B-7-x", "status": status, "attempt": len(history), "max_attempts": 3,
             "history": history, "llm_calls": [call() for _ in range(calls)], "exec_error": None}
 
 
@@ -107,3 +107,21 @@ def test_trace_caps_rows_and_is_json():
     data = to_jsonable({"exec_result": result, "history": [Attempt(attempt=1, sql="S")]}, max_rows=20)
     assert len(data["exec_result"]["rows"]) == 20 and data["exec_result"]["row_count"] == 50
     json.dumps(data)  # must not raise
+
+
+# --- T3.3: --ids and the attempt-limit safety net ---------------------------------------
+
+
+from run_eval import check_attempt_limit, parse_ids  # noqa: E402
+
+
+def test_parse_ids():
+    assert parse_ids("9, 10,16") == [9, 10, 16] and parse_ids(None) is None
+    with pytest.raises(SystemExit):
+        parse_ids("9,x")
+
+
+def test_attempt_limit_safety_net():
+    check_attempt_limit({"run_id": "B-1", "attempt": 3, "max_attempts": 3})
+    with pytest.raises(RuntimeError, match="4 attempts > limit 3"):
+        check_attempt_limit({"run_id": "B-1", "attempt": 4, "max_attempts": 3})

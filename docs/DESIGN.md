@@ -202,6 +202,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
 - **Implementation (T2.5):** every graph ends in a shared **`finish`** node, which sets `status`. LangGraph routing functions can only pick the next node, so a node has to write the status. Rules: keep `failed`; the last attempt ran and was not rejected → `answered`; otherwise → `gave_up`.
   - `route_after_writer` sends a Writer hard failure straight to `finish`, so the Executor never gets a missing query.
   - Setup A today: `sql_writer → executor → finish → END`, with `max_attempts = 1`.
+  - Setup B (T3.3): `sql_writer → executor → reviewer → finish → END`, with `route_after_executor` (database error → Writer) and `route_after_reviewer` (reject → Writer) forming the loop; `max_attempts` from config (3).
   - `run_question()` in `setups.py` runs one question and returns the final state plus every node's update in order. The eval runner and the Gradio app both use it.
 - The LLM, prompts, `schema_text`, `hint` and config are identical across setups.
 
