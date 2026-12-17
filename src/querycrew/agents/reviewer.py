@@ -63,8 +63,10 @@ def verdict_from_checks(checks: list[Check]) -> tuple[str, str, str | None]:
 OUTPUT_SCHEMA: dict[str, Any] = output_schema(ReviewerOutput)
 
 
-def build_prompt(state: QueryState) -> tuple[str, str]:
-    """Return (system, user). Optional blocks (hint, plan) only when the state has them."""
+def build_prompt(state: QueryState, include_plan: bool = True) -> tuple[str, str]:
+    """Return (system, user). Optional blocks (hint, plan) only when the state has them.
+
+    `include_plan=False` hides the Planner's plan even in Setup C (config REVIEWER_SEES_PLAN)."""
     result = state.get("exec_result")
     if result is None or not result.ok:
         # Routing must never send a failed or missing result here (DESIGN §6).
@@ -74,18 +76,18 @@ def build_prompt(state: QueryState) -> tuple[str, str]:
     if state.get("hint"):
         parts.append(render(ROLE, "hint", hint=state["hint"]))
     parts.append(render(ROLE, "question", question=state["question"]))
-    if state.get("plan"):
+    if include_plan and state.get("plan"):
         parts.append(render(ROLE, "plan", **plan_fields(state["plan"])))
     parts.append(render(ROLE, "sql", sql=state["sql"]))
     parts.append(render(ROLE, "result", row_count=result.row_count, preview=result.preview))
     return render(ROLE, "system"), "\n\n".join(parts)
 
 
-def make_reviewer(llm: LLM) -> Callable[[QueryState], dict]:
+def make_reviewer(llm: LLM, include_plan: bool = True) -> Callable[[QueryState], dict]:
     """Build the Reviewer node for a LangGraph graph."""
 
     def reviewer(state: QueryState) -> dict:
-        system, user = build_prompt(state)
+        system, user = build_prompt(state, include_plan)
         try:
             output, error, calls = ask_structured(
                 llm, ROLE, system, user, ReviewerOutput,

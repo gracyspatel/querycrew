@@ -66,6 +66,12 @@ def test_plan_and_hint_blocks_when_present():
     assert "Hint: name is the first name" in user
 
 
+def test_plan_block_can_be_hidden():
+    plan = Plan(interpretation="Members named Ana", tables=["member"], steps=["filter by name"])
+    _, user = build_prompt(base_state(plan=plan), include_plan=False)
+    assert "Plan the query was meant to follow" not in user and "Question:" in user
+
+
 def test_refuses_a_failed_result():
     failed = ExecResult(exec_error="no such column", error_kind="sql_error")
     with pytest.raises(ValueError):

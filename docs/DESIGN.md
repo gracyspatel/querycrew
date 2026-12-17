@@ -254,6 +254,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
 | `OLLAMA_NUM_CTX` | 16,384 (D4) |
 | `LLM_MAX_RETRIES` | 2 |
 | `MAX_OUTPUT_TOKENS` | 4,096 (raised from 2,048 in T4.4, after a Reviewer checklist was cut off; one value for all roles) |
+| `REVIEWER_SEES_PLAN` | `true`: in Setup C the Reviewer gets the plan block. `false` hides it (the Writer still gets it); T4.4 experiment, EVAL §7.4 |
 | `MAX_ATTEMPTS` | 3 |
 | `EXEC_TIMEOUT_S` / `GOLD_TIMEOUT_S` | 10 / 30 (D10) |
 | `PREVIEW_ROWS` | 20 |

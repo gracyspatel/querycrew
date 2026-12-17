@@ -44,6 +44,7 @@ class Config:
     gold_timeout_s: float = 30.0  # DECISIONS D10, gold queries in the scorer
     preview_rows: int = 20
     schema_style: SchemaStyle = "rich"
+    reviewer_sees_plan: bool = True  # Setup C only; False is the T4.4 experiment (EVAL §7.3)
     data_dir: Path = REPO_ROOT / "data/raw"
 
     @property
@@ -74,6 +75,17 @@ def _number(env: Mapping[str, str], name: str, default: float, kind: type, minim
     return value
 
 
+def _flag(env: Mapping[str, str], name: str, default: bool) -> bool:
+    raw = env.get(name, "").strip().lower()
+    if raw == "":
+        return default
+    if raw in ("true", "1", "yes"):
+        return True
+    if raw in ("false", "0", "no"):
+        return False
+    raise ConfigError(f"{name}={raw!r} is invalid; use true or false.")
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     """Build the Config from `env` (for tests) or from the process environment plus `.env`."""
     if env is None:
@@ -102,5 +114,6 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         gold_timeout_s=_number(env, "GOLD_TIMEOUT_S", d.gold_timeout_s, float, 0.1),
         preview_rows=int(_number(env, "PREVIEW_ROWS", d.preview_rows, int, 1)),
         schema_style=_choice(env, "SCHEMA_STYLE", get_args(SchemaStyle), d.schema_style),  # type: ignore[arg-type]
+        reviewer_sees_plan=_flag(env, "REVIEWER_SEES_PLAN", d.reviewer_sees_plan),
         data_dir=data_dir if data_dir.is_absolute() else REPO_ROOT / data_dir,
     )

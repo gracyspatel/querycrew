@@ -176,11 +176,12 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - ~~Haiku practice check~~: dropped 2026-12-17 (DECISIONS D3–D5: reported numbers are local only). Moved to "Goals for Future Implementation".
   - **Done when:** A, B and C have been run on practice with the tuned prompts on the local model and you're satisfied, or the time box (🟡 3 hours) runs out.
   - *Done 2026-12-17 (no runs, by Grace's choice):* adopted only `MAX_OUTPUT_TOKENS` 4,096 (fixes q32's cut-off). Five prompt/design candidates logged as not adopted because unmeasured (EVAL §7.4).
+  - *Round 2 (measured, 2026-12-17):* Reviewer rules rejected (37/50 vs 39/50); Explainer wording adopted; hiding the plan from the Reviewer had no effect (same 6/30, same first SQL on 30/30). EVAL §7.4.
 - [x] **T4.5 Freeze.**
   - Record the frozen config (local model `qwen2.5-coder:14b`, schema style, retry limit, token cap). Commit everything and tag `eval-freeze`.
   - Estimate the final run's **time** from the practice logs (EVAL §9): seconds per question × 100 × 3 setups. Cost is $0.
   - **Done when:** the tag exists and the time estimate is written down.
-  - *Done 2026-12-17:* frozen config and time estimate (≈ 4 h, $0) in EVAL §7.4; tag `eval-freeze`.
+  - *Done 2026-12-17:* frozen config and time estimate in EVAL §7.4; tag `eval-freeze`, then `eval-freeze-v2` after round 2 (2.5–4 h awake time, $0).
 
 **Understand:** Why does the same SQL Writer prompt have to be used in A, B and C?
 
@@ -189,7 +190,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 ## Stage 5: Final comparison
 
 - [ ] **T5.1 Final test run.**
-  - Run A, B and C on `test` once, at the `eval-freeze` tag.
+  - Run A, B and C on `test` once, at the `eval-freeze-v2` tag, with the Mac kept awake (`caffeinate -i`).
   - **Done when:** 3 results files exist and the test checksum is unchanged.
 - [ ] **T5.2 Metrics and tables.**
   - Compute all metrics and fill in Tables 1–3 (EVAL §7).

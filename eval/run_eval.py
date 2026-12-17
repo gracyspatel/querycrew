@@ -156,6 +156,7 @@ def build_record(
         "input_tokens": sum(c.input_tokens for c in calls),
         "max_call_input_tokens": max((c.input_tokens for c in calls), default=0),  # context check
         "schema_style": cfg.schema_style,
+        "reviewer_sees_plan": cfg.reviewer_sees_plan,
         "output_tokens": sum(c.output_tokens for c in calls),
         "cost_usd": sum(c.cost_usd for c in calls),
         "latency_s": round(latency_s, 3),
@@ -273,7 +274,8 @@ def main(argv: list[str] | None = None) -> None:
 
     summary = summarize(records)
     summary.update(setup=args.setup, split=args.split, provider=llm.provider, model=llm.model,
-                   schema_style=cfg.schema_style, results_file=results_path.name,
+                   schema_style=cfg.schema_style, reviewer_sees_plan=cfg.reviewer_sees_plan,
+                   max_output_tokens=cfg.max_output_tokens, results_file=results_path.name,
                    max_call_input_tokens=max((r["max_call_input_tokens"] for r in records), default=0))
     summary_path = results_path.with_name(results_path.stem + "_summary.json")
     summary_path.write_text(json.dumps(summary, indent=2) + "\n")

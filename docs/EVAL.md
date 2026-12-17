@@ -361,29 +361,33 @@ By database (C): `superhero` 5/11, `california_schools` 1/11, `student_club` 0/8
 - **One failure (q32):** the Reviewer's checklist was cut off at the 2,048-token output cap. Fixed in T4.4 by raising `MAX_OUTPUT_TOKENS` to 4,096 (§7.4).
 - **Explainer:** 0 errors. 28 answers checked; 2 flagged by the number check (q0: "1500", q39: "0"). Not yet read; "1500" may be a threshold restated from the question, which the check counts as unsupported.
 
-**Hypothesis (not tested):** in C the Reviewer also sees the plan. If the plan's interpretation is wrong, the Reviewer checks the result against the plan rather than the question and approves it, so the loop does not get a chance to fix it. Test in T4.4 by running the Reviewer without the plan block on the C questions.
+**Hypothesis (tested and refuted in §7.4):** in C the Reviewer also sees the plan. If the plan's interpretation is wrong, the Reviewer checks the result against the plan rather than the question and approves it, so the loop does not get a chance to fix it. Test in T4.4 by running the Reviewer without the plan block on the C questions.
 
 **Not significant:** C vs B is 6 vs 8 on 30 questions (4 vs 2 discordant pairs); this is noise-level. The pattern (better first attempt, weaker loop) is the useful result, not the score.
 
 ### 7.4 Stage 4 tuning log and freeze (T4.4, T4.5, 2026-12-17)
 
-**Rule used:** nothing goes into the frozen config unless it was measured on practice, or cannot change any answer that was not already broken. Grace chose to finish Stage 4 without further runs, so no prompt change was adopted.
+**Rule used:** nothing goes into the frozen config unless it was measured on practice, or cannot change any answer that was not already broken.
 
-**Adopted:**
-- `MAX_OUTPUT_TOKENS` 2,048 → **4,096**. *Why it is safe without a run:* with temperature 0, an answer that fit under 2,048 tokens is unchanged; only answers that were cut off (q32's Reviewer checklist, which made the question `failed`) now get room to finish. *Cost:* none; slightly longer worst-case latency.
+**Round 1 (no runs, first freeze `eval-freeze`):** only `MAX_OUTPUT_TOKENS` 2,048 → 4,096 was adopted. *Why it is safe without a run:* with temperature 0, an answer that fit under 2,048 tokens is unchanged; only answers that were cut off (q32's Reviewer checklist, which made the question `failed`) get room to finish. Five candidates were set aside as unmeasured.
 
-**Considered, not adopted (unmeasured; candidates for a later tuning round):**
-- **(a) Explainer wording.** Replace "in plain words" with "in everyday words", and add: "Never copy a column or table name (such as cust_cnt or tbl_orders) from the assumptions or the result: say what it means instead (for example, "the number of customers")." *Why proposed:* one answer in T4.2 named a column.
-- **(b) Reviewer, ties.** "Ties: a requirement such as "if several tie, list all of them" is met when the query would keep every tied row (for example, it compares with the maximum instead of cutting the result with LIMIT 1). A result with a single row is fine when there is simply no tie; do not mark the requirement as not met only because there is one row." *Why proposed:* the "ties" false rejections seen with the Reviewer alone (§7.1).
-- **(c) Reviewer, suspicious results.** "Suspicious results: if the result is empty, a single 0, or only NULLs, mark the plausibility requirement as not met unless the question makes such a result expected, and say which condition most likely matched nothing." *Why proposed:* empty results approved with an excuse. *Risk:* more rejections of correct zero/empty answers.
-- **(d) Cap the Reviewer checklist** at about 8 requirements. Only the token-cap half of this fix was adopted (above).
-- **(e) Reviewer without the plan in Setup C** (hypothesis in §7.3). Would change Setup C's design (DESIGN §7), so it needs a run before adoption.
+**Round 2 (measured on practice, local model, 2026-12-17; second freeze `eval-freeze-v2`):**
 
-How to test any of these later: `eval/try_reviewer.py --n 30 --out <file>.json` against the checklist baseline (39/50), `eval/try_explainer.py --n 3`, then B and C on practice. Keep a change only if it does not lower EX and does not add false rejections.
+| # | Candidate | How measured | Result | Decision |
+|---|---|---|---|---|
+| b, c, d | Reviewer: ties rule, suspicious-results rule, "at most 8 requirements" | `try_reviewer --n 30` (50 verdicts) vs the checklist Reviewer | **37/50** vs 39/50; false approvals 11 vs 9 (q16, q48, q315 newly approved); false rejections 2 vs 2. Most checklists now had exactly 8 requirements: the cap reads as a target. | **Rejected** |
+| a | Explainer: "everyday words"; never copy a column or table name | `try_explainer --n 3` + the 28 answers of the step-5 run | q0 no longer copies `NumGE1500` ("students scoring 1500 or above"); q15 still names `DOCType`. Unsupported-number flags 1/28 (q340, "100") vs 2/28 before. No column names found in either C run's answers. EX not affected (the Explainer does not change the scored SQL). | **Adopted** (small, no harm seen) |
+| e | Setup C: hide the plan from the Reviewer (`REVIEWER_SEES_PLAN=false`) | Setup C on practice, `eval/results/C_practice_20261217-165733.jsonl` | **6/30, the same 6 questions**; the first SQL was identical on 30/30; false approval 51.7% vs 51.6%; rescues 0 vs 0; give-ups 9 vs 7. q32 now `gave_up` instead of `failed` (the token-cap fix works). | **Not adopted**: no effect. Default stays `true`; the switch stays in code for documentation. |
+| – | Setup B with new Reviewer rules | skipped | No Reviewer change survived, so B is unchanged from the frozen run. | – |
 
-**Known limitations carried into the final run:** Reviewer false approvals are high (38.5% in B, 51.6% in C on practice); the loop rescues nothing in C on practice; `student_club` and `california_schools` are hard for this model.
+**What this teaches (facts from the runs):**
+- The §7.3 hypothesis is **refuted**: the plan is not what makes the Reviewer approve wrong results in C.
+- Why C rescues nothing while B rescued 5: 3 of B's 5 rescues (q340, q356, q371) are already right on C's **first** attempt, thanks to the plan. The questions C still gets wrong are ones the loop could not fix in B either. In this model, the Planner and the retry loop fix the **same** easy mistakes; they do not add up.
+- Same first SQL on 30/30 across two C runs: with temperature 0, the local model is repeatable, so differences between runs come from the changes, not noise.
 
-**Frozen config (T4.5, tag `eval-freeze`):**
+**Known limitations carried into the final run:** Reviewer false approvals are high (38.5% in B, ~52% in C on practice); `student_club` and `california_schools` are hard for this model.
+
+**Frozen config (T4.5, tag `eval-freeze-v2`; supersedes `eval-freeze`):**
 
 | Setting | Value |
 |---|---|
@@ -394,12 +398,13 @@ How to test any of these later: `eval/try_reviewer.py --n 30 --out <file>.json` 
 | `EXEC_TIMEOUT_S` / `GOLD_TIMEOUT_S` | 10 / 30 |
 | `LLM_MAX_RETRIES` | 2 |
 | `SCHEMA_STYLE` | `rich` |
-| Prompts | the files in `src/querycrew/prompts/` at the tag (checklist Reviewer; T4.1 Planner; T4.2 Explainer) |
+| `REVIEWER_SEES_PLAN` | `true` |
+| Prompts | the files in `src/querycrew/prompts/` at the tag (checklist Reviewer; T4.1 Planner; T4.2 Explainer + round-2 wording) |
 | Hints | included (DECISIONS D13) |
 
-The config is read from `.env`, so before the final run check that `.env` matches this table (in particular `MAX_OUTPUT_TOKENS=4096`). Every result record stores provider, model and schema style, so a mismatch shows up in the results.
+The config is read from `.env`, so before the final run check that `.env` matches this table (in particular `MAX_OUTPUT_TOKENS=4096`). Every result record stores provider, model, schema style and `reviewer_sees_plan`, so a mismatch shows up in the results.
 
-**Final run time estimate (from practice logs; assumption that test questions behave like practice):** mean seconds per question A 10.4 + B 30.9 + C 102.6 = 143.9 s, so 100 questions × 3 setups ≈ **4.0 hours** (≈ 3.1 hours using medians). Plan for 3–5 hours. Cost $0.
+**Final run time estimate (practice logs; assumes test questions behave like practice):** mean seconds per question A 10.4 + B 30.9 + C 45–103 (the two C runs differ; the slower one ran while the Mac kept sleeping and overheating) = 86–144 s, so 100 questions × 3 setups ≈ **2.5–4 hours of awake time**. Cost $0. **Keep the Mac awake** (lid open, plugged in, and run under `caffeinate -i`): on 2026-12-17 sleep stretched a 30-question run to more than 90 minutes.
 
 ---
 
@@ -426,7 +431,7 @@ The output is a count per category per setup, plus 2–3 short worked examples t
 
 ## 9. Budget guard 🟡
 
-- The final run uses the local model, so its cost is $0 (DECISIONS D5, changed 2026-12-17). The guard is now on **time**: before the final run, estimate it from the tuned practice logs (T4.4): seconds per question × 100 × 3 setups. *Estimate (T4.5):* ≈ 4 hours, see §7.4.
+- The final run uses the local model, so its cost is $0 (DECISIONS D5, changed 2026-12-17). The guard is now on **time**: before the final run, estimate it from the tuned practice logs (T4.4): seconds per question × 100 × 3 setups. *Estimate (T4.5):* ≈ 2.5–4 hours of awake time, see §7.4.
 - If the estimate is too long, shrink the test set **before** looking at any results, never after. Record the change. (If a paid model is ever used, estimate its cost the same way from a practice run on that model.)
 - Practice runs should use the smallest set that answers the question being debugged.
 

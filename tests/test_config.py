@@ -15,6 +15,13 @@ def test_defaults_match_decisions():
     assert cfg.data_dir == REPO_ROOT / "data/raw"
     assert cfg.schema_style == "rich"  # T3.6
     assert cfg.max_output_tokens == 4_096  # T4.4
+    assert cfg.reviewer_sees_plan is True
+    assert load_config({"REVIEWER_SEES_PLAN": "false"}).reviewer_sees_plan is False
+
+
+def test_reviewer_sees_plan_rejects_bad_values():
+    with pytest.raises(ConfigError, match="REVIEWER_SEES_PLAN"):
+        load_config({"REVIEWER_SEES_PLAN": "maybe"})
     assert load_config({"SCHEMA_STYLE": "plain"}).schema_style == "plain"
 
 

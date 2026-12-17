@@ -174,7 +174,7 @@ def build_setup_c(llm: LLM, cfg: Config):
     graph.add_node("planner", make_planner(llm))
     graph.add_node("sql_writer", make_sql_writer(llm))
     graph.add_node("executor", make_executor_node(cfg))
-    graph.add_node("reviewer", make_reviewer(llm))
+    graph.add_node("reviewer", make_reviewer(llm, include_plan=cfg.reviewer_sees_plan))
     graph.add_node("finish", finish)
     graph.add_node("explainer", make_explainer(llm))
     graph.add_edge(START, "planner")

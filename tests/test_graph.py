@@ -1,5 +1,6 @@
 """Graph tests (T2.5): nodes, routing and Setup A end to end. FakeLLM + throwaway database."""
 
+from dataclasses import replace
 import json
 import sqlite3
 
@@ -363,6 +364,16 @@ def test_setup_c_plan_reaches_writer_and_reviewer(cfg):
     reviewer_prompt = next(c.prompt for c in llm.calls if c.role == "reviewer")
     assert "Plan to follow" in writer_prompt and "count rows of member" in writer_prompt
     assert "Plan the query was meant to follow" in reviewer_prompt
+
+
+def test_setup_c_can_hide_the_plan_from_the_reviewer(cfg):
+    """T4.4 experiment (REVIEWER_SEES_PLAN=false): the Writer still gets the plan."""
+    llm = by_role([reply(GOODS[0])], [approve()], [plan()], [explain()])
+    run_question(QUESTION, "C", llm, replace(cfg, reviewer_sees_plan=False))
+    writer_prompt = next(c.prompt for c in llm.calls if c.role == "sql_writer")
+    reviewer_prompt = next(c.prompt for c in llm.calls if c.role == "reviewer")
+    assert "Plan to follow" in writer_prompt
+    assert "Plan the query was meant to follow" not in reviewer_prompt
 
 
 def test_setup_c_retry_loop_is_setup_bs(cfg):
