@@ -53,7 +53,9 @@ Full protocol: [`docs/EVAL.md`](docs/EVAL.md).
 
 ## Results
 
-_To be added after the final test run._
+_Final test-set results: to be added after the final test run._
+
+**Practice results so far** (30 questions, local model; prompts were tuned on them, so likely optimistic): Setup A 3/30 (10%), Setup B 8/30 (26.7%), Setup C 6/30 (20%). The Reviewer loop fixed 5 wrong answers and broke none; the Planner doubled first-attempt accuracy but overlaps with the loop. Full write-up: [docs/PRACTICE_RESULTS.md](docs/PRACTICE_RESULTS.md).
 
 ## Tech stack
 
