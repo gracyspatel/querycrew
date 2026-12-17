@@ -253,7 +253,7 @@ Routing functions are pure, meaning they only look at the state, and each one is
 | Randomness | Not a setting: Ollama always uses temperature 0; Claude gets no temperature (Haiku 5.5 rejects it, D10) |
 | `OLLAMA_NUM_CTX` | 16,384 (D4) |
 | `LLM_MAX_RETRIES` | 2 |
-| `MAX_OUTPUT_TOKENS` | 2,048 (one value for now; per role later if needed) |
+| `MAX_OUTPUT_TOKENS` | 4,096 (raised from 2,048 in T4.4, after a Reviewer checklist was cut off; one value for all roles) |
 | `MAX_ATTEMPTS` | 3 |
 | `EXEC_TIMEOUT_S` / `GOLD_TIMEOUT_S` | 10 / 30 (D10) |
 | `PREVIEW_ROWS` | 20 |

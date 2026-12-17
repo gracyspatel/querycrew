@@ -14,6 +14,7 @@ def test_defaults_match_decisions():
     assert (cfg.exec_timeout_s, cfg.gold_timeout_s) == (10.0, 30.0)
     assert cfg.data_dir == REPO_ROOT / "data/raw"
     assert cfg.schema_style == "rich"  # T3.6
+    assert cfg.max_output_tokens == 4_096  # T4.4
     assert load_config({"SCHEMA_STYLE": "plain"}).schema_style == "plain"
 
 

@@ -168,17 +168,19 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [x] **T4.3 Setup C graph** (DESIGN §7).
   - **Done when:** a full run on practice completes, with traces saved.
   - *Done 2026-12-17:* `build_setup_c` (Planner → loop → finish → Explainer); FakeLLM graph tests. Full practice run: 6/30 EX, 5.03 calls/q, traces saved; details in EVAL §7.3.
-- [ ] **T4.4 Practice tuning.**
+- [x] **T4.4 Practice tuning.**
   - Improve prompts using **practice only**.
   - Keep a short log of what changed and why.
   - **Checklist Reviewer:** check its false-approval rate (41% inside the loop on the local model) and the "ties" false rejections, after T3.6, on the local model.
   - **Revisit the T3.5 Reviewer feedback rules** (reverted 2026-12-17; wording in DESIGN §3.3 and EVAL §7.1). Problems seen on practice: vague feedback ("check the conditions"), rejections over rounding, invented column names, self-contradicting advice, empty results approved with an excuse. Try a version that keeps "name the exact fix" without making the Reviewer lenient, after T3.6 (richer schema).
   - ~~Haiku practice check~~: dropped 2026-12-17 (DECISIONS D3–D5: reported numbers are local only). Moved to "Goals for Future Implementation".
   - **Done when:** A, B and C have been run on practice with the tuned prompts on the local model and you're satisfied, or the time box (🟡 3 hours) runs out.
-- [ ] **T4.5 Freeze.**
+  - *Done 2026-12-17 (no runs, by Grace's choice):* adopted only `MAX_OUTPUT_TOKENS` 4,096 (fixes q32's cut-off). Five prompt/design candidates logged as not adopted because unmeasured (EVAL §7.4).
+- [x] **T4.5 Freeze.**
   - Record the frozen config (local model `qwen2.5-coder:14b`, schema style, retry limit, token cap). Commit everything and tag `eval-freeze`.
   - Estimate the final run's **time** from the practice logs (EVAL §9): seconds per question × 100 × 3 setups. Cost is $0.
   - **Done when:** the tag exists and the time estimate is written down.
+  - *Done 2026-12-17:* frozen config and time estimate (≈ 4 h, $0) in EVAL §7.4; tag `eval-freeze`.
 
 **Understand:** Why does the same SQL Writer prompt have to be used in A, B and C?
 

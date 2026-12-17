@@ -38,7 +38,7 @@ class Config:
     ollama_host: str = "http://localhost:11434"
     ollama_num_ctx: int = 16_384  # DECISIONS D4: Ollama's 4,096 default silently cuts prompts
     llm_max_retries: int = 2  # retries after the first try, on API / connection errors
-    max_output_tokens: int = 2_048
+    max_output_tokens: int = 4_096  # raised from 2,048 in T4.4 (q32's Reviewer checklist was cut off)
     max_attempts: int = 3  # DECISIONS D11
     exec_timeout_s: float = 10.0  # DECISIONS D10, agent queries
     gold_timeout_s: float = 30.0  # DECISIONS D10, gold queries in the scorer
