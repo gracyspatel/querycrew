@@ -189,12 +189,14 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 5: Final comparison
 
-- [ ] **T5.1 Final test run.**
+- [x] **T5.1 Final test run.**
   - Run A, B and C on `test` once, at the `eval-freeze-v2` tag, with the Mac kept awake (`caffeinate -i`).
   - **Done when:** 3 results files exist and the test checksum is unchanged.
-- [ ] **T5.2 Metrics and tables.**
+  - *Done 2026-12-17 (18:34–22:04):* A 11/100, B 12/100, C 17/100; checksum unchanged; EVAL §7.
+- [x] **T5.2 Metrics and tables.**
   - Compute all metrics and fill in Tables 1–3 (EVAL §7).
   - **Done when:** the tables are complete and the paired counts are computed.
+  - *Done 2026-12-17:* Tables 1–3 filled in EVAL §7 (paired counts and sign tests included).
 
 **Understand:** With 100 questions and one run, how large a difference would you trust, and why?
 

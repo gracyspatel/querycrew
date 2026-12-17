@@ -1,6 +1,6 @@
 # QueryCrew: practice results (before the final test run)
 
-**Status:** development results on the 30 **practice** questions, 2026-12-17. The prompts were tuned on these same questions, so these numbers are likely optimistic. The reported results will come from a single run on the 100 held-out **test** questions with the frozen config (git tag `eval-freeze-v2`).
+**Status:** development results on the 30 **practice** questions, 2026-12-17. The prompts were tuned on these same questions, so these numbers are likely optimistic. **Final test results (100 held-out questions, 2026-12-17): A 11%, B 12%, C 17%**; see the README and `EVAL.md` §7. The Reviewer loop's large practice gain (10% → 26.7%) did not carry over to test.
 
 **Setup:** BIRD Mini-Dev 2026 (SQLite), 3 databases (`california_schools`, `student_club`, `superhero`), with BIRD's hints. Every setup uses the same local model, `qwen2.5-coder:14b` via Ollama (temperature 0), and the same schema text (with column descriptions and example values). Scoring uses BIRD's strict execution accuracy (EX): the result rows must equal the gold SQL's rows exactly. Cost: $0.
 

@@ -188,26 +188,59 @@ Hand-check 🟡 15 random test answers. Do the numbers in `final_answer` appear 
 
 ## 7. Results tables (report format) ✅
 
+**Final run: 2026-12-17, 18:34–22:04, local `qwen2.5-coder:14b`, code at `eval-freeze-v2` (later commits changed docs only), `test.json` checksum unchanged (`d4f1922e…`), Mac kept awake with `caffeinate -i`. Cost $0.** Files: `eval/results/A_test_20261217-183457.jsonl`, `B_test_20261217-184749.jsonl`, `C_test_20261217-201125.jsonl` (+ `_summary.json`, traces).
+
 **Table 1: main results (test set)**
 
-| Setup | EX overall | EX student_club | EX superhero | EX california_schools | Calls/q | Cost/q | Total cost | Latency/q |
+| Setup | EX overall | EX student_club (27) | EX superhero (37) | EX california_schools (36) | Calls/q | Input tok/q | Cost | Latency/q (mean / median) |
 |---|---|---|---|---|---|---|---|---|
-| A | | | | | | | | |
-| B | | | | | | | | |
-| C | | | | | | | | |
+| A | **11/100 (11%)** | 5 | 4 | 2 | 1.00 | 3,454 | $0 | 7.6 s / 5.8 s |
+| B | **12/100 (12%)** | 4 | 6 | 2 | 3.14 | 11,556 | $0 | 50.0 s / 40.0 s |
+| C | **17/100 (17%)** | 5 | 8 | 4 | 4.74 | 15,269 | $0 | 67.7 s / 58.5 s |
 
-*Note under Table 1:* the number of test questions per database and per difficulty, and the float near-miss count per setup (§5).
+*Note under Table 1:* test questions per database: superhero 37, california_schools 36, student_club 27; per difficulty: 90 challenging, 8 moderate, 2 simple. Float near-misses: A 1, B 1, C 0. Largest single prompt 7,135 tokens (C), under `num_ctx` 16,384. No run `failed`; give-ups A 15 (no SQL executed), B 19, C 20.
 
-**Table 2: paired comparison** 🟡 (counts on the same questions)
+**Table 2: paired comparison** (counts on the same 100 questions)
 
-| Comparison | Only first correct | Only second correct | Both correct | Both wrong |
-|---|---|---|---|---|
-| A vs B | | | | |
-| B vs C | | | | |
+| Comparison | Only first correct | Only second correct | Both correct | Both wrong | Sign test (two-sided) |
+|---|---|---|---|---|---|
+| A vs B | 1 | 2 | 10 | 87 | p = 1.0 |
+| A vs C | 6 | 12 | 5 | 77 | p = 0.24 |
+| B vs C | 6 | 11 | 6 | 77 | p = 0.33 |
 
 *Why paired:* all setups answer the same questions. Counting the questions where only one of the two setups is right shows *where* the difference comes from. It's more informative than comparing two percentages.
 
-**Table 3: loop and Reviewer stats** (§6.3, §6.4) for B and C.
+**Table 3: loop and Reviewer stats** (§6.3, §6.4)
+
+| | A | B | C |
+|---|---|---|---|
+| Right on attempt 1 | 11 | 11 | 14 |
+| Retry rate | – | 37% | 21% |
+| Rescues (wrong → right) | – | 2 | 3 |
+| Breaks (right → wrong) | – | 1 | 0 |
+| Stuck-loop stops (`repeated_query`) | – | 12 | 14 |
+| Reviewer false approval rate | – | 57.5% (69 of 120 wrong results) | 62.7% (64 of 102) |
+| Reviewer false rejection rate | – | 7.7% (1 of 13) | 5.9% (1 of 17) |
+
+B's first attempt was identical to A's SQL on 100/100 questions (temperature 0), so every A/B difference comes from the loop.
+
+**Findings (test set):**
+- **C is best (17%), but the evidence is weak.** C beats A by 12 to 6 and B by 11 to 6 on the questions where they differ; neither is significant at this sample size (p = 0.24 and 0.33).
+- **The Reviewer loop alone barely helps on test:** B is +1 over A (2 rescues, 1 break). On practice it was +5; that gain did not carry over, which is the expected cost of tuning on 30 questions.
+- **C's gain comes from two places:** the Planner (14 right on attempt 1 vs 11) and the loop (3 rescues, 0 breaks). C also gets *different* questions right: only 5 of its 17 are among A's 11.
+- **The Reviewer is still the bottleneck:** it approves 57–63% of wrong results, and it now also rejects a few right ones (1 each in B and C).
+- **Cost of the crew:** C uses 4.7× A's calls, 4.4× its input tokens, and ~9× its latency for +6 points.
+- **Explainer:** 0 errors; 4 of 95 answers flagged by the number check (not yet read; some flags are thresholds from the question).
+
+**Practice vs test:**
+
+| | Practice (30) | Test (100) |
+|---|---|---|
+| A | 10% | 11% |
+| B | 26.7% | 12% |
+| C | 20% | 17% |
+
+A is stable; B dropped most, consistent with the loop's prompts (Reviewer feedback, checklist) having been tuned on practice; C held up best.
 
 **How to read the numbers 🟡:** with ~100 test questions and one run per setup, a difference of a few questions can be noise. Claim an improvement only when the paired counts clearly favor one setup. Report the small sample size and the single run as limitations.
 

@@ -1,0 +1,46 @@
+{
+  "n": 100,
+  "correct": 17,
+  "ex": 0.17,
+  "ex_by_db": {
+    "california_schools": {
+      "n": 36,
+      "correct": 4,
+      "ex": 0.1111111111111111
+    },
+    "student_club": {
+      "n": 27,
+      "correct": 5,
+      "ex": 0.18518518518518517
+    },
+    "superhero": {
+      "n": 37,
+      "correct": 8,
+      "ex": 0.21621621621621623
+    }
+  },
+  "status": {
+    "answered": 80,
+    "gave_up": 20
+  },
+  "float_near_misses": 0,
+  "calls_per_q": 4.74,
+  "input_tokens_per_q": 15268.68,
+  "output_tokens_per_q": 1036.23,
+  "cost_per_q_usd": 0.0,
+  "total_cost_usd": 0.0,
+  "latency_mean_s": 67.73017,
+  "latency_median_s": 58.519499999999994,
+  "answers_checked": 95,
+  "answers_with_unsupported_numbers": 4,
+  "explainer_errors": 0,
+  "setup": "C",
+  "split": "test",
+  "provider": "ollama",
+  "model": "qwen2.5-coder:14b",
+  "schema_style": "rich",
+  "reviewer_sees_plan": true,
+  "max_output_tokens": 4096,
+  "results_file": "C_test_20261217-201125.jsonl",
+  "max_call_input_tokens": 7135
+}

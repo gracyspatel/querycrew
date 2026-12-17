@@ -53,9 +53,20 @@ Full protocol: [`docs/EVAL.md`](docs/EVAL.md).
 
 ## Results
 
-_Final test-set results: to be added after the final test run._
+Final run on the **100 held-out test questions** (BIRD Mini-Dev 2026; 90% "challenging"), strict execution accuracy, local `qwen2.5-coder:14b`, $0. Full tables: [docs/EVAL.md §7](docs/EVAL.md).
 
-**Practice results so far** (30 questions, local model; prompts were tuned on them, so likely optimistic): Setup A 3/30 (10%), Setup B 8/30 (26.7%), Setup C 6/30 (20%). The Reviewer loop fixed 5 wrong answers and broke none; the Planner doubled first-attempt accuracy but overlaps with the loop. Full write-up: [docs/PRACTICE_RESULTS.md](docs/PRACTICE_RESULTS.md).
+| Setup | Accuracy | LLM calls / q | Time / q |
+|---|---|---|---|
+| A: single LLM call | 11% | 1.0 | 8 s |
+| B: SQL Writer + Reviewer retry loop | 12% | 3.1 | 50 s |
+| C: full crew (Planner + loop + Explainer) | **17%** | 4.7 | 68 s |
+
+- The full crew is best: on the questions where they differ, C beats A 12 to 6 and B 11 to 6. With 100 questions and one run this is **not statistically significant** (sign test p = 0.24 and 0.33).
+- The Planner helps the first attempt (14 vs 11 right); the retry loop adds a few more (3 rescues, 0 breaks in C).
+- The Reviewer is the bottleneck: it approves about 60% of wrong results.
+- The Reviewer loop alone helped a lot on practice (+5 of 30) but barely on test (+1 of 100): prompts tuned on 30 questions did not generalize.
+
+Practice results and development history: [docs/PRACTICE_RESULTS.md](docs/PRACTICE_RESULTS.md).
 
 ## Tech stack
 
