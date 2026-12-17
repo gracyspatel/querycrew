@@ -52,6 +52,7 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 | `max_attempts` | int | start (config) | routing | Retry limit (DECISIONS D11: 3) |
 | `history` | list[Attempt] | Writer, Executor, Reviewer | Writer, trace | Every attempt: SQL, error or result summary, verdict, Reviewer's reason (added T3.1), feedback |
 | `final_answer` | str \| None | Explainer | UI, trace | Plain-English answer |
+| `explainer_error` | str \| None | Explainer | trace, eval | Why the Explainer could not write `final_answer`; `status` is unchanged. Added 2026-12-17 (T4.2). |
 | `status` | `"running" \| "answered" \| "gave_up" \| "failed"` | graph / Explainer | UI, scorer | How the run ended |
 | `error` | str \| None | any node on a hard failure | UI, trace, eval | Why the run failed, when `status = "failed"` (§6). Added 2026-12-16 (T2.4). |
 | `stop_reason` | str \| None | SQL Writer | routing, trace, eval | `"repeated_query"` when the Writer keeps repeating an earlier query, so the loop stops early (§3.2, §6). Added 2026-12-17 (T3.5). |
@@ -132,6 +133,11 @@ Every LLM agent:
   - Use only values that appear in `exec_result`. Never invent numbers.
   - State the assumptions in plain words.
   - If `status = "gave_up"`, say clearly that no reliable answer was found. Show the last attempt only if it is labeled as unverified.
+- **Implementation (T4.2, decided 2026-12-17; `agents/explainer.py`, `prompts/explainer.md`):**
+  - Runs after `finish`, so it knows the final status. It never sees the SQL. Output `{"answer": ...}` via `ask_structured`.
+  - **Cases:** `answered` → LLM explains the accepted result; `gave_up` and the last query ran → LLM says no reliable answer was found and labels the last result as unverified; `gave_up` with no usable result, or `failed` → a fixed message from the prompt file, **no LLM call**.
+  - **Failure never changes the run:** if the Explainer errors or returns invalid output twice, `status` and the score stay as they are (EX scores the SQL), `final_answer` gets a fixed message, and `explainer_error` (new state field) says why.
+  - **Number check (diagnostic, EVAL §6.5):** `unsupported_numbers` lists numbers in the answer that match nothing in the result preview, question or assumptions, allowing rounding (within half a unit of the answer's last decimal, so 54.25 → "54.3" or "54.2") and percentages (0.905 → "90.5%"). The eval runner stores it as `answer_unsupported_numbers`; it never changes the answer.
 
 ---
 

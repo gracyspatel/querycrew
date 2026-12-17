@@ -127,3 +127,24 @@ def test_attempt_limit_safety_net():
     check_attempt_limit({"run_id": "B-1", "attempt": 3, "max_attempts": 3})
     with pytest.raises(RuntimeError, match="4 attempts > limit 3"):
         check_attempt_limit({"run_id": "B-1", "attempt": 4, "max_attempts": 3})
+
+
+# --- Explainer diagnostics in records (T4.2) -----------------------------------------------
+
+from querycrew.executor import format_preview  # noqa: E402
+
+
+def test_record_checks_numbers_in_the_explainer_answer(cfg):
+    history = [Attempt(attempt=1, sql="SELECT COUNT(*) FROM member", row_count=1, verdict="approve")]
+    final = final_state(history)
+    final.update(final_answer="There are 2 members, about 7 of them active.", assumptions=[],
+                 exec_result=ExecResult(columns=["n"], rows=[(2,)], row_count=1,
+                                        preview=format_preview(["n"], [(2,)], 20)))
+    record = build_record(QUESTION, "practice", final, 1.0, cfg)
+    assert record["answer_unsupported_numbers"] == ["7"] and record["explainer_error"] is None
+
+
+def test_record_has_no_answer_check_without_an_answer(cfg):
+    history = [Attempt(attempt=1, sql="SELECT COUNT(*) FROM member", row_count=1)]
+    record = build_record(QUESTION, "practice", final_state(history), 1.0, cfg)
+    assert record["answer_unsupported_numbers"] is None  # Setups A and B have no final_answer

@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from pydantic import BaseModel  # noqa: E402
 
+from querycrew.agents.explainer import unsupported_numbers  # noqa: E402
 from querycrew.config import Config, load_config  # noqa: E402
 from querycrew.executor import ExecResult  # noqa: E402
 from querycrew.llm import make_llm  # noqa: E402
@@ -98,6 +99,16 @@ def check_attempt_limit(final: QueryState) -> None:
 # --- One record per question ------------------------------------------------------------
 
 
+def answer_check(question: dict[str, Any], final: QueryState) -> list[str] | None:
+    """Numbers in the Explainer's answer that match nothing in the result, question or
+    assumptions (diagnostic only). None when there is no LLM-written answer to check."""
+    result = final.get("exec_result")
+    if not final.get("final_answer") or final.get("explainer_error") or result is None or not result.ok:
+        return None
+    sources = [result.preview, question["question"], *(final.get("assumptions") or [])]
+    return unsupported_numbers(final["final_answer"], sources)
+
+
 def build_record(
     question: dict[str, Any], split: str, final: QueryState, latency_s: float, cfg: Config
 ) -> dict[str, Any]:
@@ -132,6 +143,9 @@ def build_record(
         "exec_error": final.get("exec_error"),
         "error": final.get("error"),
         "stop_reason": final.get("stop_reason"),
+        # Setup C only (T4.2): Explainer problems and the faithfulness diagnostic (EVAL §6.5).
+        "explainer_error": final.get("explainer_error"),
+        "answer_unsupported_numbers": answer_check(question, final),
         "float_near_miss": bool(scored and scored.float_near_miss),
         "reviewer_verdicts": [a.verdict for a in history if a.verdict],
         # Lined up with attempt_sqls / attempt_correct; None = the Reviewer did not see it (EVAL §6.4).

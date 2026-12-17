@@ -106,4 +106,5 @@ class QueryState(TypedDict, total=False):
     status: Status
     error: str | None  # why the run failed, when status == "failed" (DESIGN §6)
     stop_reason: str | None  # "repeated_query": the Writer kept repeating an earlier query (T3.5)
+    explainer_error: str | None  # why the Explainer could not write final_answer (T4.2); status is kept
     llm_calls: Annotated[list[CallLog], operator.add]  # append-only
