@@ -228,6 +228,27 @@ These track progress during development. They use the local model, so they are n
 - **Context check (DECISIONS D4):** the largest prompt was 1,431 tokens, far below `num_ctx` = 16,384.
 - **Context for the number:** BIRD's own Haiku 5.5 baseline is 59.6% EX on all 500 questions, with a richer schema prompt (column descriptions and sample values) and a much stronger model. It's a sanity reference, not a comparable number (§2.1).
 
+**Setup B, `qwen2.5-coder:14b`, untuned prompts, with the duplicate-query guard (T3.4, 2026-12-17).** File: `eval/results/B_practice_20261217-054651.jsonl` (+ `_summary.json`). Compared with `eval/compare.py`.
+
+| | EX | california_schools | student_club | superhero | calls/q | input tokens/q | latency mean |
+|---|---|---|---|---|---|---|---|
+| Setup A (Ollama) | 3/30 = 10.0% | 0/11 | 1/8 | 2/11 | 1.00 | 919 | 7.0 s |
+| Setup B (Ollama) | **4/30 = 13.3%** | 0/11 | 2/8 | 2/11 | 4.83 | 5,705 | 34.9 s |
+
+- **Paired:** both right 3 (q307, q333, q351); only B 1 (q313); only A 0; neither 26. **The difference is one question**, which is noise-level on 30 questions, not evidence that B is better.
+- **Sanity check:** B's attempt 1 was the same SQL as A's on 30/30 questions, so the local model is repeatable at temperature 0 and the pairing is fair.
+- **Loop behavior (§6.3):** retry rate 20/30 (66.7%); rescue 1/30 (1 of the 27 wrong first attempts, q313); break 0/30; give-up 16/30 (53.3%).
+- **Reviewer 2×2 (§6.4), 62 reviewed attempts:**
+
+  | | result right | result wrong |
+  |---|---|---|
+  | approved | 4 | 10 (false approvals) |
+  | rejected | 1 (false rejection) | 47 |
+
+  False approval rate 10/57 = 17.5%; false rejection rate 1/5 = 20.0% (very few right results to judge).
+- **Reading:** the Reviewer catches most wrong results (47/57), but the Writer almost never turns a rejection into a correct query (1 rescue in 27 tries). The bottleneck is the fix, not the detection. On q313 the Reviewer also rejected a correct attempt 2 before approving the same correct result at attempt 3.
+- **Cost:** ~4.8× the calls and ~6.2× the input tokens of A, ~5× the latency. Estimated Haiku cost (assumption): ~$0.0008 per question.
+
 ---
 
 ## 8. Failure analysis ✅

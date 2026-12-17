@@ -133,6 +133,8 @@ def build_record(
         "error": final.get("error"),
         "float_near_miss": bool(scored and scored.float_near_miss),
         "reviewer_verdicts": [a.verdict for a in history if a.verdict],
+        # Lined up with attempt_sqls / attempt_correct; None = the Reviewer did not see it (EVAL §6.4).
+        "attempt_verdicts": [a.verdict for a in history],
         "attempt_sqls": [a.sql for a in history],
         "attempt_correct": [s.correct if s else None for s in scores],  # None = did not execute
         "n_llm_calls": len(calls),

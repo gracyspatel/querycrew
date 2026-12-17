@@ -66,6 +66,7 @@ def test_record_scores_every_executed_attempt(cfg):
     assert record["attempt_correct"] == [True, None, False]  # rescue/break data (EVAL §6.3)
     assert record["final_sql"] == "SELECT 5" and record["correct"] is False
     assert record["reviewer_verdicts"] == ["reject", "approve"]
+    assert record["attempt_verdicts"] == ["reject", None, "approve"]  # one per attempt, for the 2x2
     assert record["n_llm_calls"] == 3 and record["input_tokens"] == 300
     assert record["cost_usd"] == pytest.approx(0.003) and record["latency_s"] == 1.234
     assert "question" not in record  # records never hold question text
