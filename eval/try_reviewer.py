@@ -8,6 +8,7 @@ It prints every verdict and a small version of the EVAL §6.4 table.
 
     .venv/bin/python eval/try_reviewer.py           # 5 questions (10 reviews)
     .venv/bin/python eval/try_reviewer.py --n 10
+    .venv/bin/python eval/try_reviewer.py --n 30 --out reviews.json   # save verdicts to compare versions
 """
 
 from __future__ import annotations
@@ -49,7 +50,10 @@ def review(reviewer, question: dict, sql: str, cfg) -> tuple[str, str, str | Non
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--n", type=int, default=5, help="how many practice questions")
-    n = parser.parse_args().n
+    parser.add_argument("--out", type=Path, help="save every verdict as JSON (to compare Reviewer versions)")
+    args = parser.parse_args()
+    n = args.n
+    saved: list[dict] = []
 
     cfg = load_config()
     llm = make_llm(cfg)
@@ -70,6 +74,8 @@ def main() -> None:
             expected = "approve" if kind == "gold" else "reject"
             mark = "ok " if verdict == expected else "MISS"
             table[(kind if verdict != "FAILED" else "any", verdict)] += 1
+            saved.append({"question_id": q["question_id"], "kind": kind, "rows": rows,
+                          "verdict": verdict, "reason": reason, "feedback": feedback})
             print(f"  {mark} {kind:<5} ({rows} rows) -> {verdict}: {reason}")
             if feedback:
                 print(f"        feedback: {feedback}")
@@ -82,6 +88,9 @@ def main() -> None:
           "   <- approvals here are false approvals")
     if table[("any", "FAILED")]:
         print(f"  failed (invalid output twice): {table[('any', 'FAILED')]}")
+    if args.out:
+        args.out.write_text(json.dumps(saved, indent=1))
+        print(f"\nSaved {len(saved)} verdicts to {args.out}")
 
 
 if __name__ == "__main__":

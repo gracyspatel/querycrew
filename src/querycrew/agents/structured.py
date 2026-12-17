@@ -30,8 +30,22 @@ def strip_fence(text: str) -> str:
 
 def output_schema(model: type[BaseModel]) -> dict[str, Any]:
     """JSON schema sent to the LLM. Models use extra="forbid", which adds
-    `additionalProperties: false` (required by Claude's structured outputs)."""
-    return model.model_json_schema()
+    `additionalProperties: false` (required by Claude's structured outputs).
+    Nested models are inlined (no `$defs` / `$ref`), so the schema is plain and
+    self-contained for every provider."""
+    schema = model.model_json_schema()
+    defs = schema.pop("$defs", {})
+
+    def inline(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return inline(defs[node["$ref"].rsplit("/", 1)[-1]])
+            return {key: inline(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [inline(item) for item in node]
+        return node
+
+    return inline(schema)
 
 
 def parse_json_output(text: str, model: type[M]) -> M:

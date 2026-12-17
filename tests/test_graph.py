@@ -229,12 +229,12 @@ GOODS = ["SELECT COUNT(*) FROM member", "SELECT COUNT(id) FROM member", "SELECT 
 BADS = ["SELECT nope1 FROM member", "SELECT nope2 FROM member", "SELECT nope3 FROM member"]
 
 
-def approve(reason="Counts all members."):
-    return json.dumps({"reason": reason, "verdict": "approve", "feedback": ""})
+def approve(evidence="COUNT(*) over member."):
+    return json.dumps({"checks": [{"requirement": "Count all members", "evidence": evidence, "met": True}]})
 
 
 def reject(feedback="Count the members instead of listing them."):
-    return json.dumps({"reason": "Wrong shape.", "verdict": "reject", "feedback": feedback})
+    return json.dumps({"checks": [{"requirement": "Answer is one number", "evidence": feedback, "met": False}]})
 
 
 def by_role(writer, reviewer):

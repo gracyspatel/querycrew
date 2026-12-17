@@ -144,6 +144,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - *Tried 1+2+3 (2026-12-17, Ollama, practice):* EX 3/30 (was 4/30), 3.77 calls/q (was 4.83), false approvals 14/42 (was 10/57). Cheaper, not more accurate; the Reviewer became more lenient. Details in EVAL §7.1.
   - *Grace's decision:* keep 1 and 2; **revert 3** for now (kept on record to revisit in T4.4).
   - *Kept version (1+2), 2026-12-17:* EX 4/30, the same questions as before T3.5; 4.07 calls/q (was 4.83), same Reviewer counts. Cheaper, answers unchanged.
+  - *Checklist Reviewer (2026-12-17, Grace's decision: keep):* the Reviewer lists each requirement with evidence; code decides the verdict and builds the feedback. Judged alone on 25 practice questions: false rejections 7 → 2, false approvals 7 → 9. In Setup B: EX 4/30 (q48 gained, q313 lost), 3.47 calls/q, output tokens +70%, false approvals in the loop 22% → 41%. Details in EVAL §7.1; tie handling and false approvals to revisit in T4.4.
 - [ ] **T3.6 Richer schema text (all setups).**
   - Add BIRD column descriptions and a few sample values per column to `schema_text`; re-run A and B on practice.
 
@@ -164,6 +165,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [ ] **T4.4 Practice tuning.**
   - Improve prompts using **practice only**.
   - Keep a short log of what changed and why.
+  - **Checklist Reviewer:** check its false-approval rate (41% inside the loop on the local model) and the "ties" false rejections, on Haiku and after T3.6.
   - **Revisit the T3.5 Reviewer feedback rules** (reverted 2026-12-17; wording in DESIGN §3.3 and EVAL §7.1). Problems seen on practice: vague feedback ("check the conditions"), rejections over rounding, invented column names, self-contradicting advice, empty results approved with an excuse. Try a version that keeps "name the exact fix" without making the Reviewer lenient, ideally after T3.6 (richer schema) and on Haiku.
   - **Haiku practice check (required, DECISIONS D5):** run A, B and C on practice once with Haiku. Retune prompts on those results, and replace the cost estimate in `DECISIONS.md` D4 with the measured Haiku cost per question.
   - **Done when:** the Haiku practice check is done and you're satisfied, or the time box (🟡 3 hours) runs out.

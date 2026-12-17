@@ -263,6 +263,27 @@ These track progress during development. They use the local model, so they are n
 - **Kept version (1+2, change 3 reverted):** the same 4 correct questions as before T3.5 (q313 rescued again), the same Reviewer counts (10 false approvals, 1 false rejection), with ~16% fewer calls and ~15% fewer input tokens; the stuck-loop stop fired on 8 questions. So change 3 is what lost q313 and made the Reviewer more lenient; 1+2 save cost without changing any answer here.
 - **Similar-name hint:** reached the Writer (e.g. q24: "`School Type` is in `frpm`"), but the local model didn't always act on it.
 
+**Checklist Reviewer (2026-12-17, kept).** The Reviewer lists each requirement of the question with evidence and `met`; code turns unmet requirements into the verdict and feedback (DESIGN §3.3). Setup B file: `eval/results/B_practice_20261217-104525.jsonl` (+ `_summary.json`).
+
+*Reviewer alone* (`eval/try_reviewer.py --n 30`, the same 25 practice questions: gold result should be approved, Setup A's wrong result rejected):
+
+| | right approved | right rejected | wrong rejected | wrong approved | correct calls |
+|---|---|---|---|---|---|
+| Old Reviewer (T3.1) | 18/25 | **7** | 18/25 | 7 | 36/50 |
+| Checklist Reviewer | 23/25 | **2** | 16/25 | 9 | 39/50 |
+
+*Inside Setup B* (practice, local model):
+
+| | EX | rescues | give-up | calls/q | input tok/q | output tok/q | latency mean | false approvals | false rejections |
+|---|---|---|---|---|---|---|---|---|---|
+| Old Reviewer (T3.5 kept) | 4/30 | 1 (q313) | 16/30 | 4.07 | 4,838 | 420 | 32.2 s | 10/45 = 22% | 1/5 |
+| Checklist Reviewer | 4/30 | 1 (q48) | 10/30 | 3.47 | 4,312 | 712 | 51.7 s | 16/39 = 41% | 0/4 |
+
+- Accuracy is a draw (q48 gained, q313 lost). q48 is the first `california_schools` question solved by any setup: the checklist named a specific unmet requirement and the Writer fixed it.
+- The checklist protects correct answers much better (7 → 2 false rejections when judged alone) and gives concrete feedback, but approves more wrong results inside the loop, so it gives up less and makes fewer calls.
+- Output is ~70% longer. Estimated Haiku cost (assumption): ~$0.00079/q vs ~$0.00069/q.
+- Both remaining false rejections when judged alone were about ties ("list all tied rows" when the result has no tie). To revisit in T4.4, with the false-approval rate.
+
 ---
 
 ## 8. Failure analysis ✅

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from querycrew.agents.reviewer import OUTPUT_SCHEMA, build_prompt, make_reviewer
+from querycrew.agents.reviewer import OUTPUT_SCHEMA, Check, build_prompt, make_reviewer, verdict_from_checks
 from querycrew.agents.structured import parse_json_output
 from querycrew.agents.reviewer import ReviewerOutput
 from querycrew.executor import ExecResult, format_preview
@@ -29,8 +29,12 @@ def base_state(**extra):
     return state
 
 
-def reply(verdict, reason="Looks right.", feedback=""):
-    return json.dumps({"reason": reason, "verdict": verdict, "feedback": feedback})
+def check(requirement="Only members named Ana", evidence="WHERE name = 'Ana'", met=True):
+    return {"requirement": requirement, "evidence": evidence, "met": met}
+
+
+def reply(*checks):
+    return json.dumps({"checks": list(checks) or [check()]})
 
 
 # --- Prompt ------------------------------------------------------------------------------
@@ -38,7 +42,8 @@ def reply(verdict, reason="Looks right.", feedback=""):
 
 def test_prompt_shows_question_sql_and_result():
     system, user = build_prompt(base_state())
-    assert "Never write SQL" in system and "Reject only when you can name a specific problem" in system
+    assert "Never write SQL" in system and "list every requirement" in system
+    assert "Mark a requirement as not met only when you can say exactly what is wrong" in system
     assert "Question: Which members are called Ana?" in user
     assert "SELECT name FROM member WHERE name = 'Ana'" in user
     assert "Result (1 row(s) in total):\nname\nAna" in user
@@ -70,20 +75,24 @@ def test_refuses_a_failed_result():
 # --- Output --------------------------------------------------------------------------------
 
 
-def test_schema_is_strict_and_reason_comes_first():
+def test_schema_is_strict_inlined_and_evidence_before_met():
     assert OUTPUT_SCHEMA["additionalProperties"] is False
-    assert list(OUTPUT_SCHEMA["properties"]) == ["reason", "verdict", "feedback"]
-    assert OUTPUT_SCHEMA["properties"]["verdict"]["enum"] == ["approve", "reject"]
-    assert "description" not in OUTPUT_SCHEMA
+    assert list(OUTPUT_SCHEMA["properties"]) == ["checks"]
+    item = OUTPUT_SCHEMA["properties"]["checks"]["items"]
+    assert "$ref" not in json.dumps(OUTPUT_SCHEMA) and "$defs" not in OUTPUT_SCHEMA  # inlined
+    assert item["additionalProperties"] is False
+    assert list(item["properties"]) == ["requirement", "evidence", "met"]  # explain, then decide
+    assert "description" not in OUTPUT_SCHEMA and "description" not in item
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        reply("maybe"),                              # not a valid verdict
-        reply("reject", feedback=""),                # reject needs feedback
-        reply("approve", reason="  "),               # reason always required
-        '{"verdict": "approve", "feedback": ""}',   # missing reason
+        '{"checks": []}',                                         # at least one check
+        reply(check(evidence="  ")),                              # evidence required
+        reply(check(requirement="")),                             # requirement required
+        '{"checks": [{"requirement": "x", "evidence": "y"}]}',    # met missing
+        '{"verdict": "approve"}',                                 # old format
     ],
 )
 def test_invalid_replies_rejected(text):
@@ -91,32 +100,40 @@ def test_invalid_replies_rejected(text):
         parse_json_output(text, ReviewerOutput)
 
 
+def test_verdict_comes_from_the_checks():
+    ok, wrong = Check(**check()), Check(**check("One number", "Lists rows; count them instead", False))
+    assert verdict_from_checks([ok, ok]) == ("approve", "All 2 requirements met.", None)
+    verdict, reason, feedback = verdict_from_checks([ok, wrong])
+    assert verdict == "reject" and reason == "1 of 2 requirements not met."
+    assert feedback == "- One number: Lists rows; count them instead"
+
+
 # --- Node -----------------------------------------------------------------------------------
 
 
 def test_approve_updates_latest_attempt():
-    update = make_reviewer(FakeLLM([reply("approve", "It filters on Ana.")]))(base_state())
+    update = make_reviewer(FakeLLM([reply(check())]))(base_state())
     assert set(update) == {"verdict", "review_feedback", "history", "llm_calls"}
     assert update["verdict"] == "approve" and update["review_feedback"] is None
     merged = merge_history(base_state()["history"], update["history"])
     assert merged == [Attempt(attempt=1, sql="SELECT name FROM member WHERE name = 'Ana'",
-                              row_count=1, verdict="approve", reason="It filters on Ana.")]
+                              row_count=1, verdict="approve", reason="All 1 requirements met.")]
 
 
 def test_reject_carries_feedback():
-    llm = FakeLLM([reply("reject", "Returns all rows.", "Filter to members named Ana.")])
+    llm = FakeLLM([reply(check(), check("Only members named Ana", "Returns Ben too; filter on name = Ana", False))])
     update = make_reviewer(llm)(base_state(exec_result=result([("Ana",), ("Ben",)])))
     assert update["verdict"] == "reject"
-    assert update["review_feedback"] == "Filter to members named Ana."
-    assert update["history"][0].feedback == "Filter to members named Ana."
+    expected = "- Only members named Ana: Returns Ben too; filter on name = Ana"
+    assert update["review_feedback"] == expected and update["history"][0].feedback == expected
     assert llm.calls[0].role == "reviewer" and llm.calls[0].schema == OUTPUT_SCHEMA
 
 
 def test_invalid_reply_is_re_asked_once():
-    llm = FakeLLM([reply("reject", feedback=""), reply("approve")])
+    llm = FakeLLM(['{"checks": []}', reply(check())])
     update = make_reviewer(llm)(base_state())
     assert update["verdict"] == "approve" and len(update["llm_calls"]) == 2
-    assert "required when rejecting" in llm.calls[1].prompt
+    assert "checks" in llm.calls[1].prompt  # the problem is explained in the re-ask
 
 
 def test_invalid_twice_fails_the_run():

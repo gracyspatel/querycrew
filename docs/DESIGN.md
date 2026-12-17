@@ -101,10 +101,10 @@ Every LLM agent:
 ### 3.3 Reviewer (Setups B, C)
 - **Purpose:** decide whether the executed result truly answers the question. It **judges meaning, not syntax**.
 - **Inputs:** `question`, `schema_text`, `hint`, `plan` (C only), `sql`, `exec_result` (preview, §4).
-- **Output:**
-  - `verdict`: `"approve"` or `"reject"`
-  - `reason`: one or two sentences, always required
-  - `feedback`: specific fix instructions, required when rejecting
+- **Output (checklist, changed 2026-12-17; was `reason` / `verdict` / `feedback` from the model):**
+  - The model returns only `checks`: a list of `{requirement, evidence, met}`, one per requirement the question and hint place on the answer (filters and definitions, what is aggregated, the columns / rows / explicit format the answer needs, and whether the result is plausible). `evidence` comes before `met`, so it explains before it decides.
+  - **The code decides** (`verdict_from_checks`): any unmet requirement → `verdict = "reject"`, `feedback` = the unmet requirements with their evidence, one per line; otherwise `approve`. `reason` is a count, e.g. "2 of 6 requirements not met".
+  - *Why:* feedback is specific by construction (each line names a requirement and what is wrong), and the model can't list a problem and then approve anyway. *Risk:* a small model may mark fine things unmet (more false rejections); measured with `eval/try_reviewer.py` and a Setup B run.
 - **Checks it should make:**
   - filters and date ranges match the question/plan
   - the aggregation is correct (count vs. sum vs. average)
@@ -114,7 +114,8 @@ Every LLM agent:
 - **Feedback rules: tried and reverted (T3.5, 2026-12-17).** A version with stricter rules (no rejection for presentation alone such as rounding; feedback must name the exact column, value or clause; explain empty results) made feedback more concrete but the Reviewer more lenient (false approvals 10 → 14 on practice). Reverted to the T3.1 prompt; to revisit in T4.4 (see TASKS).
 - **Rule:** the Reviewer **never writes SQL**. It describes the problem; the SQL Writer fixes it.
 - **Implementation (T3.1, decided 2026-12-17):**
-  - Output field order is `reason` → `verdict` → `feedback`, so the model explains before it decides. `feedback` must be non-empty when rejecting; `reason` is always required and is stored in `history`.
+  - (T3.1 version, replaced by the checklist above:) output field order `reason` → `verdict` → `feedback`, so the model explained before it decided.
+  - The output schema is inlined (no `$defs`/`$ref`) by `structured.output_schema`, so nested models work the same for Ollama and Claude.
   - **Strictness:** "Reject only when you can name a specific problem … If it looks right, approve." This guards against false rejections, which can break a correct answer. Tunable in T4.4 (practice only).
   - The Reviewer sees the result preview plus the total row count. It refuses (raises) if given a failed result, which routing must never send it.
 

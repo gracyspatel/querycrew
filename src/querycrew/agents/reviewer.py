@@ -5,13 +5,19 @@ query executed without error; database errors go straight back to the Writer.
 The node returns only the fields it changes: `verdict`, `review_feedback`,
 `llm_calls`, and `history` (fills in the latest attempt's verdict, reason, feedback);
 or `status = "failed"` and `error` after invalid output twice.
+
+Checklist design (decided 2026-12-17): the model lists every requirement of the
+question and hint and says whether each is met. The code, not the model, turns the
+checklist into the verdict (any unmet requirement -> reject) and the feedback (the
+unmet requirements with their evidence). So feedback is specific by construction,
+and the model can't list a problem and then approve anyway.
 """
 
 from __future__ import annotations
 
-from typing import Any, Callable, Literal
+from typing import Any, Callable
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from querycrew.agents.structured import ask_structured, output_schema
 from querycrew.llm import LLM, LLMError
@@ -21,27 +27,37 @@ from querycrew.state import Attempt, QueryState
 ROLE = "reviewer"
 
 
-# What the Reviewer must return. Field order matters: the model writes `reason`
-# first, so it explains before it decides. No class docstring on purpose (Pydantic
-# would copy it into the JSON schema the model sees).
+# What the Reviewer must return. No class docstrings on purpose (Pydantic would
+# copy them into the JSON schema the model sees). Field order matters: in each check
+# the model writes the requirement and the evidence before it decides `met`.
+class Check(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requirement: str
+    evidence: str
+    met: bool
+
+    @field_validator("requirement", "evidence")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be empty")
+        return value
+
+
 class ReviewerOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    reason: str
-    verdict: Literal["approve", "reject"]
-    feedback: str
+    checks: list[Check] = Field(min_length=1)
 
-    @field_validator("reason", "feedback")
-    @classmethod
-    def strip(cls, value: str) -> str:
-        return value.strip()
 
-    @model_validator(mode="after")
-    def check_required_text(self) -> "ReviewerOutput":
-        if not self.reason:
-            raise ValueError("'reason' is empty; it is always required")
-        if self.verdict == "reject" and not self.feedback:
-            raise ValueError("'feedback' is empty; it is required when rejecting")
-        return self
+def verdict_from_checks(checks: list[Check]) -> tuple[str, str, str | None]:
+    """(verdict, reason, feedback) decided by code: any unmet requirement -> reject."""
+    unmet = [c for c in checks if not c.met]
+    if not unmet:
+        return "approve", f"All {len(checks)} requirements met.", None
+    reason = f"{len(unmet)} of {len(checks)} requirements not met."
+    feedback = "\n".join(f"- {c.requirement}: {c.evidence}" for c in unmet)
+    return "reject", reason, feedback
 
 
 OUTPUT_SCHEMA: dict[str, Any] = output_schema(ReviewerOutput)
@@ -83,12 +99,12 @@ def make_reviewer(llm: LLM) -> Callable[[QueryState], dict]:
                 "error": f"Reviewer returned invalid output twice ({error}).",
                 "llm_calls": calls,
             }
-        feedback = output.feedback if output.verdict == "reject" else None
+        verdict, reason, feedback = verdict_from_checks(output.checks)
         return {
-            "verdict": output.verdict,
+            "verdict": verdict,
             "review_feedback": feedback,
-            "history": [Attempt(attempt=state["attempt"], verdict=output.verdict,
-                                reason=output.reason, feedback=feedback)],
+            "history": [Attempt(attempt=state["attempt"], verdict=verdict,
+                                reason=reason, feedback=feedback)],
             "llm_calls": calls,
         }
 

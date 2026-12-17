@@ -117,7 +117,7 @@ Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH
 - Build the practice/test splits (already done; reruns are safe and must reproduce the checksums in `docs/EVAL.md` §3): `.venv/bin/python eval/make_splits.py`
 - Check that every gold query runs (T1.5; writes `data/gold_check.json`, prints counts and IDs only): `.venv/bin/python eval/check_gold.py`
 - Try the SQL Writer alone on the first N practice questions (prints SQL and scores; practice only): `.venv/bin/python eval/try_sql_writer.py --n 3`
-- Try the Reviewer alone: it judges gold results (should approve) and T2.6 baseline-wrong results (should reject) on N practice questions: `.venv/bin/python eval/try_reviewer.py --n 5`
+- Try the Reviewer alone: it judges gold results (should approve) and T2.6 baseline-wrong results (should reject) on N practice questions: `.venv/bin/python eval/try_reviewer.py --n 5` (`--n 30 --out <file>.json` judges all 25 eligible questions and saves each verdict, to compare Reviewer versions)
 - Run evaluation on the practice set (writes `eval/results/<setup>_practice_<time>.jsonl`, a `_summary.json` and traces): `.venv/bin/python eval/run_eval.py --setup A --split practice` (add `--limit N` for a quick check, or `--ids 9,10,16` for specific questions; `--setup B` for the Reviewer loop)
 - Compare two practice result files (A vs B: loop metrics, Reviewer 2×2, paired questions): `.venv/bin/python eval/compare.py --a eval/results/A_practice_<time>.jsonl --b eval/results/B_practice_<time>.jsonl` (test-split files need `--final-run`)
 - Final run on the test set: only when Grace says "final run": `.venv/bin/python eval/run_eval.py --setup A --split test --final-run` (refused without the flag)
