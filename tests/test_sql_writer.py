@@ -148,3 +148,59 @@ def test_llm_failure_fails_the_run():
 
     update = make_sql_writer(Broken())(base_state())
     assert update["status"] == "failed" and "Ollama call failed" in update["error"]
+
+
+# --- Duplicate-query guard (decided 2026-12-17) ------------------------------------------
+
+
+from querycrew.agents.sql_writer import find_duplicate, normalize_sql  # noqa: E402
+
+
+def rejected_history():
+    return [Attempt(attempt=1, sql="SELECT name FROM member", row_count=3,
+                    verdict="reject", feedback="Count the members.")]
+
+
+def test_normalize_ignores_layout_and_semicolon_but_not_case():
+    assert normalize_sql("SELECT  name\n FROM member ;") == "SELECT name FROM member"
+    assert normalize_sql("SELECT 'Ana'") != normalize_sql("SELECT 'ana'")
+
+
+def test_find_duplicate():
+    history = rejected_history()
+    assert find_duplicate("select name from member", history) is None  # case differs
+    assert find_duplicate("SELECT name\nFROM member;", history).attempt == 1
+    assert find_duplicate("SELECT COUNT(*) FROM member", history) is None
+
+
+def test_fix_block_asks_for_a_different_query():
+    _, user = build_prompt(base_state(attempt=1, history=rejected_history()))
+    assert "must be different from every earlier attempt" in user
+
+
+def test_duplicate_is_re_asked_once_and_the_new_query_used():
+    llm = FakeLLM([reply("SELECT name FROM member;"), reply("SELECT COUNT(*) FROM member")])
+    update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
+    assert update["sql"] == "SELECT COUNT(*) FROM member" and update["attempt"] == 2
+    assert len(update["llm_calls"]) == 2  # the guard's call is logged too
+    assert "same as attempt 1" in llm.calls[1].prompt
+    assert "reviewer rejected it: Count the members." in llm.calls[1].prompt
+
+
+def test_still_duplicate_after_guard_runs_anyway():
+    llm = FakeLLM([reply("SELECT name FROM member")] * 2)
+    update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
+    assert update["sql"] == "SELECT name FROM member" and len(update["llm_calls"]) == 2
+
+
+def test_unusable_guard_answer_keeps_the_first_answer():
+    llm = FakeLLM([reply("SELECT name FROM member"), "junk", "more junk"])
+    update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
+    assert update["sql"] == "SELECT name FROM member" and len(update["llm_calls"]) == 3
+    assert "status" not in update
+
+
+def test_no_guard_on_first_attempt_or_new_query():
+    llm = FakeLLM([reply("SELECT COUNT(*) FROM member")])
+    update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
+    assert len(update["llm_calls"]) == 1

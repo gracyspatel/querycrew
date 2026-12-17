@@ -104,6 +104,18 @@ def parse_output(text: str) -> SQLWriterOutput:
     return parse_json_output(text, SQLWriterOutput)
 
 
+def normalize_sql(sql: str) -> str:
+    """Compare queries ignoring whitespace layout and a trailing semicolon. Case is kept:
+    string values in SQL are case-sensitive, so 'ana' and 'Ana' are different queries."""
+    return " ".join(sql.split()).rstrip(";").rstrip()
+
+
+def find_duplicate(sql: str, history: list[Attempt]) -> Attempt | None:
+    """The most recent earlier attempt with the same query, if any."""
+    target = normalize_sql(sql)
+    return next((a for a in reversed(history) if a.sql and normalize_sql(a.sql) == target), None)
+
+
 # --- Node -------------------------------------------------------------------------------
 
 
@@ -112,11 +124,15 @@ def make_sql_writer(llm: LLM) -> Callable[[QueryState], dict]:
 
     def sql_writer(state: QueryState) -> dict:
         system, user = build_prompt(state)
-        try:
-            output, error, calls = ask_structured(
-                llm, ROLE, system, user, SQLWriterOutput,
+
+        def ask(prompt: str):
+            return ask_structured(
+                llm, ROLE, system, prompt, SQLWriterOutput,
                 retry_message=lambda reason: render(ROLE, "retry", error=reason),
             )
+
+        try:
+            output, error, calls = ask(user)
         except LLMError as e:
             return {"status": "failed", "error": f"SQL Writer: {e}"}
         if output is None:
@@ -125,6 +141,22 @@ def make_sql_writer(llm: LLM) -> Callable[[QueryState], dict]:
                 "error": f"SQL Writer returned invalid output twice ({error}).",
                 "llm_calls": calls,
             }
+
+        # Duplicate-query guard (decided 2026-12-17): re-running a query that was already
+        # tried can never help, so ask once for a different one before executing.
+        # Bounded: at most one guard re-ask per attempt; if the answer is still a
+        # duplicate (or unusable), the first answer is kept and runs as normal.
+        duplicate = find_duplicate(output.sql, state.get("history") or [])
+        if duplicate is not None:
+            nudge = render(ROLE, "duplicate", number=duplicate.attempt, outcome=_outcome(duplicate))
+            try:
+                second, _, more_calls = ask(user + "\n\n" + nudge)
+            except LLMError as e:
+                return {"status": "failed", "error": f"SQL Writer: {e}", "llm_calls": calls}
+            calls += more_calls
+            if second is not None:
+                output = second
+
         number = state.get("attempt", 0) + 1
         return {
             "sql": output.sql,

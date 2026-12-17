@@ -222,6 +222,10 @@ def test_sql_error_stays_retryable(cfg):
 
 GOOD = "SELECT COUNT(*) FROM member"
 BAD_COLUMN = "SELECT nope FROM member"
+# Distinct queries per attempt, so these loop tests exercise the attempt limit,
+# not the duplicate-query guard (tested in test_sql_writer.py).
+GOODS = ["SELECT COUNT(*) FROM member", "SELECT COUNT(id) FROM member", "SELECT COUNT(name) FROM member"]
+BADS = ["SELECT nope1 FROM member", "SELECT nope2 FROM member", "SELECT nope3 FROM member"]
 
 
 def approve(reason="Counts all members."):
@@ -280,7 +284,7 @@ def test_setup_b_database_error_skips_reviewer(cfg):
 
 
 def test_setup_b_always_rejected_stops_at_three_attempts(cfg):
-    llm = by_role([reply(GOOD)] * 3, [reject()] * 3)  # a 4th call would raise
+    llm = by_role([reply(q) for q in GOODS], [reject()] * 3)  # a 4th call would raise
     final, steps = run_b(cfg, llm)
     assert node_path(steps) == ["sql_writer", "executor", "reviewer"] * 3 + ["finish"]
     assert final["status"] == "gave_up" and final["attempt"] == 3 == final["max_attempts"]
@@ -288,7 +292,7 @@ def test_setup_b_always_rejected_stops_at_three_attempts(cfg):
 
 
 def test_setup_b_always_database_error_stops_at_three(cfg):
-    llm = by_role([reply(BAD_COLUMN)] * 3, [])
+    llm = by_role([reply(q) for q in BADS], [])
     final, steps = run_b(cfg, llm)
     assert node_path(steps) == ["sql_writer", "executor"] * 3 + ["finish"]
     assert final["status"] == "gave_up" and final["attempt"] == 3
@@ -303,5 +307,5 @@ def test_setup_b_reviewer_invalid_twice_fails(cfg):
 
 def test_setup_b_limit_comes_from_config(tmp_path, cfg):
     cfg2 = Config(data_dir=cfg.data_dir, llm_provider="fake", max_attempts=2)
-    final, _ = run_question(QUESTION, "B", by_role([reply(GOOD)] * 2, [reject()] * 2), cfg2)
+    final, _ = run_question(QUESTION, "B", by_role([reply(q) for q in GOODS[:2]], [reject()] * 2), cfg2)
     assert final["attempt"] == 2 and final["status"] == "gave_up"

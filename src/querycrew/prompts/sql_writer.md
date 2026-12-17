@@ -45,7 +45,11 @@ Outcome: $outcome
 
 <!-- block: fix -->
 Your last attempt had this problem: $problem
-Write a corrected query.
+Write a corrected query. Your new query must be different from every earlier attempt.
+
+<!-- block: duplicate -->
+Your query is the same as attempt $number, which was already tried. Its outcome: $outcome
+Write a different query that fixes the problem. Do not repeat any earlier attempt.
 
 <!-- block: retry -->
 Your previous reply could not be used: $error

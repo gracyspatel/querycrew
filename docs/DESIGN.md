@@ -93,6 +93,7 @@ Every LLM agent:
 - **Output:** `sql`, a single read-only statement (`SELECT` or `WITH … SELECT`).
 - **Side effects (in the node code, not the LLM):** increment `attempt`; append to `history`.
 - **Fairness rule ✅:** Setups A, B and C use the **same prompt template**. The plan, history and feedback sections are simply empty when not available.
+- **Duplicate-query guard (added 2026-12-17, after T3.3):** if the new SQL is the same as an earlier attempt (compared after collapsing whitespace and dropping a trailing `;`), the node asks the Writer **once** more, with a `duplicate` prompt block naming that attempt and its outcome. If the second answer is still a duplicate, it runs anyway (the loop stays bounded by the retry limit); if the second answer is unusable, the first one is kept. The extra call is logged in `llm_calls`. It can only fire when there is history, so it never affects Setup A. The `fix` block also says the new query must differ from every earlier attempt.
 
 ### 3.3 Reviewer (Setups B, C)
 - **Purpose:** decide whether the executed result truly answers the question. It **judges meaning, not syntax**.
