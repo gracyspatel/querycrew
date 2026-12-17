@@ -131,6 +131,7 @@ def build_record(
         "final_sql": final_sql,
         "exec_error": final.get("exec_error"),
         "error": final.get("error"),
+        "stop_reason": final.get("stop_reason"),
         "float_near_miss": bool(scored and scored.float_near_miss),
         "reviewer_verdicts": [a.verdict for a in history if a.verdict],
         # Lined up with attempt_sqls / attempt_correct; None = the Reviewer did not see it (EVAL §6.4).

@@ -46,6 +46,7 @@ def reply(sql):
 def test_route_after_writer():
     assert route_after_writer({"status": "running"}) == "executor"
     assert route_after_writer({"status": "failed"}) == "finish"
+    assert route_after_writer({"status": "running", "stop_reason": "repeated_query"}) == "finish"
 
 
 @pytest.mark.parametrize(
@@ -309,3 +310,13 @@ def test_setup_b_limit_comes_from_config(tmp_path, cfg):
     cfg2 = Config(data_dir=cfg.data_dir, llm_provider="fake", max_attempts=2)
     final, _ = run_question(QUESTION, "B", by_role([reply(q) for q in GOODS[:2]], [reject()] * 2), cfg2)
     assert final["attempt"] == 2 and final["status"] == "gave_up"
+
+
+def test_setup_b_stuck_writer_stops_early(cfg):
+    # T3.5: attempt 2 repeats attempt 1 even after the duplicate re-ask -> stop, gave_up.
+    llm = by_role([reply(GOOD), reply(GOOD), reply(GOOD)], [reject()])  # a 2nd review would raise
+    final, steps = run_b(cfg, llm)
+    assert node_path(steps) == ["sql_writer", "executor", "reviewer", "sql_writer", "finish"]
+    assert final["status"] == "gave_up" and final["stop_reason"] == "repeated_query"
+    assert final["attempt"] == 1 and len(final["history"]) == 1
+    assert len(final["llm_calls"]) == 4  # writer, reviewer, writer, guard re-ask

@@ -139,6 +139,14 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - **Done when:** the numbers for A vs B on practice are recorded.
   - *Done 2026-12-17:* `eval/compare.py` (loop metrics, Reviewer 2×2, paired A vs B, attempt-1 sanity check) and an aligned `attempt_verdicts` record field. Ollama practice run: A 3/30, B 4/30 (one rescue, no breaks), 53% give-up, ~4.8× the calls. The Reviewer rejects 47 of 57 wrong results, but the Writer rarely fixes them. Numbers in EVAL §7.1.
 
+- [x] **T3.5 Improve the B loop (added 2026-12-17 at Grace's request; brings part of T4.4 forward).**
+  - From the T3.4 traces: (1) after `no such column/table`, show the closest real names from the schema; (2) stop when the Writer still repeats a query after the duplicate re-ask; (3) Reviewer feedback rules: no rejections for presentation alone, name the exact fix, explain empty results.
+  - *Tried 1+2+3 (2026-12-17, Ollama, practice):* EX 3/30 (was 4/30), 3.77 calls/q (was 4.83), false approvals 14/42 (was 10/57). Cheaper, not more accurate; the Reviewer became more lenient. Details in EVAL §7.1.
+  - *Grace's decision:* keep 1 and 2; **revert 3** for now (kept on record to revisit in T4.4).
+  - *Kept version (1+2), 2026-12-17:* EX 4/30, the same questions as before T3.5; 4.07 calls/q (was 4.83), same Reviewer counts. Cheaper, answers unchanged.
+- [ ] **T3.6 Richer schema text (all setups).**
+  - Add BIRD column descriptions and a few sample values per column to `schema_text`; re-run A and B on practice.
+
 **Understand:** What are rescue rate and break rate, and why do you need both?
 
 ---
@@ -156,6 +164,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 - [ ] **T4.4 Practice tuning.**
   - Improve prompts using **practice only**.
   - Keep a short log of what changed and why.
+  - **Revisit the T3.5 Reviewer feedback rules** (reverted 2026-12-17; wording in DESIGN §3.3 and EVAL §7.1). Problems seen on practice: vague feedback ("check the conditions"), rejections over rounding, invented column names, self-contradicting advice, empty results approved with an excuse. Try a version that keeps "name the exact fix" without making the Reviewer lenient, ideally after T3.6 (richer schema) and on Haiku.
   - **Haiku practice check (required, DECISIONS D5):** run A, B and C on practice once with Haiku. Retune prompts on those results, and replace the cost estimate in `DECISIONS.md` D4 with the measured Haiku cost per question.
   - **Done when:** the Haiku practice check is done and you're satisfied, or the time box (🟡 3 hours) runs out.
 - [ ] **T4.5 Freeze.**

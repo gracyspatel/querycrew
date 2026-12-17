@@ -68,8 +68,12 @@ def finish(state: QueryState) -> dict:
 
 
 def route_after_writer(state: QueryState) -> Literal["executor", "finish"]:
-    """A hard failure in the SQL Writer skips straight to the end (DESIGN §6)."""
-    return "finish" if state.get("status") == "failed" else "executor"
+    """A hard failure, or a Writer stuck repeating an earlier query, skips straight to
+    the end (DESIGN §6). When stuck, finish() sees the previous (failed or rejected)
+    attempt as the last one and sets gave_up."""
+    if state.get("status") == "failed" or state.get("stop_reason"):
+        return "finish"
+    return "executor"
 
 
 def _retries_left(state: QueryState) -> bool:

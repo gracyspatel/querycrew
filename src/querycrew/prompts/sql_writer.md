@@ -47,6 +47,10 @@ Outcome: $outcome
 Your last attempt had this problem: $problem
 Write a corrected query. Your new query must be different from every earlier attempt.
 
+<!-- block: similar -->
+Names in the schema that match or resemble "$missing" (written as table.column for columns): $names
+Use one of these, and make sure its table is in the query's FROM or JOIN.
+
 <!-- block: duplicate -->
 Your query is the same as attempt $number, which was already tried. Its outcome: $outcome
 Write a different query that fixes the problem. Do not repeat any earlier attempt.

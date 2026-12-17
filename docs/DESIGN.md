@@ -54,6 +54,7 @@ One typed object per run, defined in `src/querycrew/state.py`. Each node returns
 | `final_answer` | str \| None | Explainer | UI, trace | Plain-English answer |
 | `status` | `"running" \| "answered" \| "gave_up" \| "failed"` | graph / Explainer | UI, scorer | How the run ended |
 | `error` | str \| None | any node on a hard failure | UI, trace, eval | Why the run failed, when `status = "failed"` (§6). Added 2026-12-16 (T2.4). |
+| `stop_reason` | str \| None | SQL Writer | routing, trace, eval | `"repeated_query"` when the Writer keeps repeating an earlier query, so the loop stops early (§3.2, §6). Added 2026-12-17 (T3.5). |
 | `llm_calls` | list[CallLog] | `llm.py` | eval | Per call: role, model, input/output tokens, cost, latency |
 
 **Rules**
@@ -93,7 +94,9 @@ Every LLM agent:
 - **Output:** `sql`, a single read-only statement (`SELECT` or `WITH … SELECT`).
 - **Side effects (in the node code, not the LLM):** increment `attempt`; append to `history`.
 - **Fairness rule ✅:** Setups A, B and C use the **same prompt template**. The plan, history and feedback sections are simply empty when not available.
-- **Duplicate-query guard (added 2026-12-17, after T3.3):** if the new SQL is the same as an earlier attempt (compared after collapsing whitespace and dropping a trailing `;`), the node asks the Writer **once** more, with a `duplicate` prompt block naming that attempt and its outcome. If the second answer is still a duplicate, it runs anyway (the loop stays bounded by the retry limit); if the second answer is unusable, the first one is kept. The extra call is logged in `llm_calls`. It can only fire when there is history, so it never affects Setup A. The `fix` block also says the new query must differ from every earlier attempt.
+- **Duplicate-query guard (added 2026-12-17, after T3.3):** if the new SQL is the same as an earlier attempt (compared after collapsing whitespace and dropping a trailing `;`), the node asks the Writer **once** more, with a `duplicate` prompt block naming that attempt and its outcome. The extra call is logged in `llm_calls`.
+  - **Stuck-loop stop (changed 2026-12-17, T3.5):** if the second answer is still a duplicate, or unusable, the node sets `stop_reason = "repeated_query"` and adds no new attempt; routing goes to `finish`, which sets `gave_up`. *Was:* the duplicate ran anyway. *Why:* at temperature 0, re-running and re-reviewing the same query gives the same result and verdict, so those calls were wasted (3 of 30 practice questions spent 8 calls this way). Scoring is unchanged: the scored SQL is still the last one that executed. It can only fire when there is history, so it never affects Setup A. The `fix` block also says the new query must differ from every earlier attempt.
+- **Similar-name hint (added 2026-12-17, T3.5):** after a `no such column` or `no such table` error, the `fix` block adds the closest real names from the schema (`schema.similar_names`, Python's `difflib`), written as `table.column`. If the column exists under that exact name in another table, that table is named. *Why:* SQLite's error doesn't say what does exist, and the Writer repeated the same wrong name (practice q24, q44). Names come from `schema_text` loaded into an in-memory database, so the hint uses only information the Writer already has.
 
 ### 3.3 Reviewer (Setups B, C)
 - **Purpose:** decide whether the executed result truly answers the question. It **judges meaning, not syntax**.
@@ -108,6 +111,7 @@ Every LLM agent:
   - joins don't duplicate rows
   - the result has the expected shape (e.g. "top 3" gives 3 rows)
   - empty or suspicious results
+- **Feedback rules: tried and reverted (T3.5, 2026-12-17).** A version with stricter rules (no rejection for presentation alone such as rounding; feedback must name the exact column, value or clause; explain empty results) made feedback more concrete but the Reviewer more lenient (false approvals 10 → 14 on practice). Reverted to the T3.1 prompt; to revisit in T4.4 (see TASKS).
 - **Rule:** the Reviewer **never writes SQL**. It describes the problem; the SQL Writer fixes it.
 - **Implementation (T3.1, decided 2026-12-17):**
   - Output field order is `reason` → `verdict` → `feedback`, so the model explains before it decides. `feedback` must be non-empty when rejecting; `reason` is always required and is stored in `history`.
@@ -156,6 +160,8 @@ Every LLM agent:
 ## 6. Routing and stopping rules ✅
 
 Routing functions are pure, meaning they only look at the state, and each one is unit-tested.
+
+**After the SQL Writer:** a hard failure (`status = "failed"`) or `stop_reason` set (stuck repeating a query, §3.2) → `finish`; otherwise → Executor.
 
 **After the Executor:**
 

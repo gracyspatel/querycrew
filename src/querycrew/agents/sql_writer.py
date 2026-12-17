@@ -2,7 +2,8 @@
 
 The node returns only the fields it changes: `sql`, `attempt`, `history` (a new
 Attempt), `llm_calls`; or `status = "failed"` and `error` if it cannot get a
-usable answer. Invalid output is re-asked once with the problem explained
+usable answer; or `stop_reason = "repeated_query"` if it keeps repeating an
+earlier query (no new attempt). Invalid output is re-asked once with the problem explained
 (DESIGN §3); a second invalid answer fails the run.
 """
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from querycrew.agents.structured import ask_structured, output_schema, parse_json_output, strip_fence
 from querycrew.llm import LLM, LLMError
 from querycrew.prompts import plan_fields, render
+from querycrew.schema import similar_names
 from querycrew.state import Attempt, Plan, QueryState
 
 ROLE = "sql_writer"
@@ -61,11 +63,18 @@ def _outcome(attempt: Attempt) -> str:
     return text
 
 
-def _problem(last: Attempt) -> str | None:
+def _problem(last: Attempt, schema: str) -> str | None:
     """What went wrong with the latest attempt: its database error or the Reviewer's feedback.
-    Read from history, not from loose state fields, so it always belongs to that attempt."""
+    Read from history, not from loose state fields, so it always belongs to that attempt.
+    For a missing column or table, the closest real names from the schema are added
+    (decided 2026-12-17, T3.5): SQLite's bare error doesn't say what does exist."""
     if last.exec_error:
-        return f"database error: {last.exec_error}"
+        problem = f"database error: {last.exec_error}"
+        similar = similar_names(last.exec_error, schema)
+        if similar:
+            missing, names = similar
+            problem += "\n" + render(ROLE, "similar", missing=missing, names=", ".join(names))
+        return problem
     if last.verdict == "reject":
         return last.feedback or "the reviewer rejected the result"
     return None
@@ -90,7 +99,7 @@ def build_prompt(state: QueryState) -> tuple[str, str]:
         parts.append(_render_plan(state["plan"]))
     if state.get("history"):
         parts.append(_render_history(state["history"]))
-        problem = _problem(state["history"][-1])
+        problem = _problem(state["history"][-1], state["schema_text"])
         if problem:
             parts.append(render(ROLE, "fix", problem=problem))
     return render(ROLE, "system"), "\n\n".join(parts)
@@ -144,9 +153,8 @@ def make_sql_writer(llm: LLM) -> Callable[[QueryState], dict]:
 
         # Duplicate-query guard (decided 2026-12-17): re-running a query that was already
         # tried can never help, so ask once for a different one before executing.
-        # Bounded: at most one guard re-ask per attempt; if the answer is still a
-        # duplicate (or unusable), the first answer is kept and runs as normal.
-        duplicate = find_duplicate(output.sql, state.get("history") or [])
+        history = state.get("history") or []
+        duplicate = find_duplicate(output.sql, history)
         if duplicate is not None:
             nudge = render(ROLE, "duplicate", number=duplicate.attempt, outcome=_outcome(duplicate))
             try:
@@ -154,8 +162,12 @@ def make_sql_writer(llm: LLM) -> Callable[[QueryState], dict]:
             except LLMError as e:
                 return {"status": "failed", "error": f"SQL Writer: {e}", "llm_calls": calls}
             calls += more_calls
-            if second is not None:
-                output = second
+            # Stuck-loop stop (T3.5): still a repeat (or unusable) after the re-ask. Running
+            # it again would give the same result and, at temperature 0, the same verdict,
+            # so stop here. No new attempt is added; finish() then sets gave_up.
+            if second is None or find_duplicate(second.sql, history) is not None:
+                return {"stop_reason": "repeated_query", "llm_calls": calls}
+            output = second
 
         number = state.get("attempt", 0) + 1
         return {

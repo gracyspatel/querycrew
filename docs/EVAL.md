@@ -249,6 +249,20 @@ These track progress during development. They use the local model, so they are n
 - **Reading:** the Reviewer catches most wrong results (47/57), but the Writer almost never turns a rejection into a correct query (1 rescue in 27 tries). The bottleneck is the fix, not the detection. On q313 the Reviewer also rejected a correct attempt 2 before approving the same correct result at attempt 3.
 - **Cost:** ~4.8× the calls and ~6.2× the input tokens of A, ~5× the latency. Estimated Haiku cost (assumption): ~$0.0008 per question.
 
+**Setup B after T3.5 loop fixes, 2026-12-17.** Changes: (1) similar-name hint, (2) stuck-loop stop, (3) stricter Reviewer feedback rules. Files: 1+2+3 `eval/results/B_practice_20261217-091454.jsonl`; 1+2 (kept) `eval/results/B_practice_20261217-093401.jsonl` (+ `_summary.json`).
+
+| | EX | calls/q | input tokens/q | latency mean | retry | rescue | give-up | false approval | false rejection |
+|---|---|---|---|---|---|---|---|---|---|
+| B before T3.5 | 4/30 | 4.83 | 5,705 | 34.9 s | 20/30 | 1 | 16/30 | 10/57 = 17.5% | 1/5 |
+| B with 1+2+3 (tried) | 3/30 | 3.77 | 4,512 | 28.8 s | 15/30 | 0 | 13/30 | 14/42 = 33.3% | 0/3 |
+| **B with 1+2 (kept)** | **4/30** | **4.07** | **4,838** | 32.2 s | 15/30 | 1 | 16/30 | 10/45 = 22.2% | 1/5 |
+
+- **With 1+2+3, accuracy:** same as Setup A (3/30, the same three questions). q313, the earlier rescue, was lost: this time the Reviewer approved a wrong attempt. One question either way is noise.
+- **Cost:** ~22% fewer calls and ~21% fewer input tokens than B before. The stuck-loop stop fired on 6 questions.
+- **Reviewer:** more concrete feedback, but more lenient: wrong results approved went from 10 to 14, and it approved an empty result with an excuse (q16). It also sometimes names columns that don't exist (q31) or reverses its own advice (q10).
+- **Kept version (1+2, change 3 reverted):** the same 4 correct questions as before T3.5 (q313 rescued again), the same Reviewer counts (10 false approvals, 1 false rejection), with ~16% fewer calls and ~15% fewer input tokens; the stuck-loop stop fired on 8 questions. So change 3 is what lost q313 and made the Reviewer more lenient; 1+2 save cost without changing any answer here.
+- **Similar-name hint:** reached the Writer (e.g. q24: "`School Type` is in `frpm`"), but the local model didn't always act on it.
+
 ---
 
 ## 8. Failure analysis ✅

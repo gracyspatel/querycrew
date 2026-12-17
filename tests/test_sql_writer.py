@@ -187,16 +187,18 @@ def test_duplicate_is_re_asked_once_and_the_new_query_used():
     assert "reviewer rejected it: Count the members." in llm.calls[1].prompt
 
 
-def test_still_duplicate_after_guard_runs_anyway():
+def test_still_duplicate_after_guard_stops_the_loop():
+    # T3.5: no new attempt; route_after_writer then goes to finish (gave_up).
     llm = FakeLLM([reply("SELECT name FROM member")] * 2)
     update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
-    assert update["sql"] == "SELECT name FROM member" and len(update["llm_calls"]) == 2
+    assert update["stop_reason"] == "repeated_query" and len(update["llm_calls"]) == 2
+    assert "sql" not in update and "history" not in update and "attempt" not in update
 
 
-def test_unusable_guard_answer_keeps_the_first_answer():
+def test_unusable_guard_answer_also_stops_the_loop():
     llm = FakeLLM([reply("SELECT name FROM member"), "junk", "more junk"])
     update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
-    assert update["sql"] == "SELECT name FROM member" and len(update["llm_calls"]) == 3
+    assert update["stop_reason"] == "repeated_query" and len(update["llm_calls"]) == 3
     assert "status" not in update
 
 
@@ -204,3 +206,34 @@ def test_no_guard_on_first_attempt_or_new_query():
     llm = FakeLLM([reply("SELECT COUNT(*) FROM member")])
     update = make_sql_writer(llm)(base_state(attempt=1, history=rejected_history()))
     assert len(update["llm_calls"]) == 1
+
+
+# --- Similar-name hint after a missing column or table (T3.5) ----------------------------
+
+TWO_TABLES = ('CREATE TABLE schools (CDSCode TEXT, School TEXT);\n'
+              'CREATE TABLE frpm (CDSCode TEXT, "School Type" TEXT, "School Name" TEXT);')
+
+
+def errored(error):
+    return [Attempt(attempt=1, sql="SELECT x FROM schools", exec_error=error)]
+
+
+def test_fix_names_the_table_that_has_the_missing_column():
+    state = base_state(schema_text=TWO_TABLES, attempt=1,
+                       history=errored("OperationalError: no such column: School Type"))
+    _, user = build_prompt(state)
+    assert 'resemble "School Type"' in user and "frpm.School Type" in user
+
+
+def test_fix_suggests_close_column_names():
+    state = base_state(schema_text=TWO_TABLES, attempt=1,
+                       history=errored("OperationalError: no such column: T1.SchoolName"))
+    _, user = build_prompt(state)
+    assert "frpm.School Name" in user
+
+
+def test_no_similar_names_for_other_errors():
+    state = base_state(schema_text=TWO_TABLES, attempt=1,
+                       history=errored('OperationalError: near "FORM": syntax error'))
+    _, user = build_prompt(state)
+    assert "resemble" not in user
