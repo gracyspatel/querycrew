@@ -81,7 +81,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 2: Scoreboard and baseline (Setup A)
 
-- [ ] **T2.1 Config and `llm.py`.**
+- [x] **T2.1 Config and `llm.py`.**
   - Load settings from `.env`.
   - One function to call the LLM, with retries and backoff on API errors.
   - Two providers, chosen by config: the local model (development) and Claude Haiku (pre-freeze check and final run).
@@ -89,6 +89,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - Include a fake LLM for tests.
   - **Done when:** unit tests pass with the fake, **one** real local call works and is logged, and **one** real Claude call works and is logged (needs the $5 credit).
   - *Status 2026-12-15:* built; unit tests pass and the real Ollama call works and is logged. **Still open: the one real Claude call**, waiting for the $5 credit. Tick this task after it.
+  - *Closed 2026-12-18:* ticked without the Claude call. Since D3–D5 changed (2026-12-17), every reported number comes from the local model and no paid API is used, so the one real Claude call moved to "Goals for Future Implementation". The Anthropic provider code and its fake-LLM tests stay in `llm.py`.
 - [x] **T2.2 Executor** (DESIGN §4). *Built before T1.5 (2026-12-15).*
   - Read-only connection, single-SELECT check, timeout.
   - Returns an `ExecResult` with full rows plus a preview; errors are returned as data.
@@ -204,10 +205,12 @@ After each task, ask yourself the **"Understand"** question under it. If you can
 
 ## Stage 6: Failure analysis
 
-- [ ] **T6.1** Label every wrong test answer for B and C, plus a sample from A if time allows, using the EVAL §8 categories.
-- [ ] **T6.2** Pick 2–3 worked examples, e.g. "Reviewer caught a missing date filter" or "Reviewer wrongly rejected a correct query".
+- [x] **T6.1** Label every wrong test answer for B and C, plus a sample from A if time allows, using the EVAL §8 categories.
+- [x] **T6.2** Pick 2–3 worked examples, e.g. "Reviewer caught a missing date filter" or "Reviewer wrongly rejected a correct query".
 
 **Done when:** a count per category per setup exists, and the examples are written up.
+
+*Done 2026-12-18:* all wrong test answers labelled for A, B and C (260). Counts, patterns and 4 worked examples in `docs/FAILURE_ANALYSIS.md`; labels in `eval/results/failure_labels_test.json`.
 
 ---
 

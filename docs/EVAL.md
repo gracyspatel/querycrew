@@ -460,6 +460,8 @@ For every **wrong** test answer in B and C (and a sample from A if time allows),
 
 The output is a count per category per setup, plus 2–3 short worked examples to use in the README and in interviews.
 
+**Results (2026-12-18):** `docs/FAILURE_ANALYSIS.md`. "Other" was split into four named sub-types there, and the Reviewer outcome is counted as a separate column instead of a main category, so it doesn't swamp the SQL causes.
+
 ---
 
 ## 9. Budget guard 🟡
