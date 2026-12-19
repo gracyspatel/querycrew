@@ -124,7 +124,7 @@ Run from the repo root. `uv` lives at `~/.local/bin/uv` (not on the default PATH
 - Compare two practice result files (A vs B: loop metrics, Reviewer 2×2, paired questions): `.venv/bin/python eval/compare.py --a eval/results/A_practice_<time>.jsonl --b eval/results/B_practice_<time>.jsonl` (test-split files need `--final-run`)
 - Final run on the test set: only when Grace says "final run": `.venv/bin/python eval/run_eval.py --setup A --split test --final-run` (refused without the flag)
 - Run one question from code: `querycrew.setups.run_question(question, setup, llm, cfg)`
-- Launch demo: TBD (Stage 7)
+- Launch the demo (local only, http://127.0.0.1:7860; needs Ollama running; each run's trace goes to `eval/results/traces/<setup>-demo-<id>.json`): `.venv/bin/python app/gradio_app.py` (`--port N` to change the port)
 
 ## Definition of done (for any task)
 

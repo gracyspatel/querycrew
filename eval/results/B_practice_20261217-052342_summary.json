@@ -1,0 +1,28 @@
+{
+  "n": 4,
+  "correct": 0,
+  "ex": 0.0,
+  "ex_by_db": {
+    "california_schools": {
+      "n": 4,
+      "correct": 0,
+      "ex": 0.0
+    }
+  },
+  "status": {
+    "gave_up": 4
+  },
+  "float_near_misses": 0,
+  "calls_per_q": 5.25,
+  "input_tokens_per_q": 7679.75,
+  "output_tokens_per_q": 506.75,
+  "cost_per_q_usd": 0.0,
+  "total_cost_usd": 0.0,
+  "latency_mean_s": 41.14325,
+  "latency_median_s": 45.248999999999995,
+  "setup": "B",
+  "split": "practice",
+  "provider": "ollama",
+  "model": "qwen2.5-coder:14b",
+  "results_file": "B_practice_20261217-052342.jsonl"
+}

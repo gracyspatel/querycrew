@@ -220,6 +220,7 @@ After each task, ask yourself the **"Understand"** question under it. If you can
   - A question box and a database picker.
   - Shows the final answer and a **"show my work"** panel: plan, each SQL attempt, Reviewer verdicts, retry count.
   - **Done when:** it works on questions *outside* the test set (write a few new ones yourself) and handles a give-up gracefully.
+  - *Built 2026-12-19, not yet ticked:* `app/gradio_app.py` (question, optional hint, database and setup pickers; live step log; answer; result table; "Show my work" with plan, attempts, verdicts, feedback, retries, calls and tokens; a trace per run; local only, telemetry off). `setups.stream_question()` added for the live updates; trace writing moved to `querycrew/trace.py` (shared with `run_eval.py`). 15 FakeLLM tests (answered, give-up, database error, Ollama down, crash, empty input). Real check on practice (Setup C): q333 answered with the correct 201 rows; q309 gave up after 3 rejections and was shown as unverified, matching the frozen practice run. **Still open:** Grace's own questions outside the test set.
 
 ---
 

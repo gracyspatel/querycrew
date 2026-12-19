@@ -66,6 +66,18 @@ Final run on the **100 held-out test questions** (BIRD Mini-Dev 2026; 90% "chall
 - The Reviewer is the bottleneck: it approves about 60% of wrong results.
 - The Reviewer loop alone helped a lot on practice (+5 of 30) but barely on test (+1 of 100): prompts tuned on 30 questions did not generalize.
 
+**Is it the model?** A side experiment on the 30 practice questions (not a reported result) swapped in a bigger local model, `devstral-small-2:24b`, with everything else unchanged:
+
+| Setup | Qwen 14B | Devstral 24B |
+|---|---|---|
+| A | 10% | 26.7% |
+| B | 26.7% | 33.3% |
+| C | 20% | 30% |
+
+- The bigger model alone (Setup A) gained as much as Qwen's whole Reviewer loop.
+- The crew added less on top of it (+2 and +1 questions, against +5 and +3 for Qwen).
+- With 30 questions none of these gaps is statistically significant, and the prompts were tuned on Qwen, so treat this as a direction, not a measurement. Details: [docs/PRACTICE_RESULTS.md](docs/PRACTICE_RESULTS.md#model-comparison-devstral-small-224b-2026-12-19).
+
 Practice results and development history: [docs/PRACTICE_RESULTS.md](docs/PRACTICE_RESULTS.md).
 
 ## Tech stack
@@ -87,6 +99,16 @@ pytest                 # run the tests
 ```
 
 Without uv: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.lock.txt`.
+
+## Try the demo
+
+With Ollama running and the model pulled (`ollama pull qwen2.5-coder:14b`) and the BIRD databases in `data/raw/` (see [`data/README.md`](data/README.md)):
+
+```bash
+python app/gradio_app.py   # then open http://127.0.0.1:7860
+```
+
+Type a question, pick a database and a setup (A, B or C), and watch each step run. The page shows the answer, the result table and a **"Show my work"** panel: the plan, every SQL attempt, the Reviewer's verdicts and feedback, and the number of retries. A full-crew question takes about a minute on a 24 GB Mac. The page is local only (no public link, Gradio telemetry off), and every run is saved as a trace in `eval/results/traces/`.
 
 ## Project docs
 

@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
-from run_eval import build_record, check_split_allowed, summarize, to_jsonable  # noqa: E402
+from run_eval import build_record, check_split_allowed, summarize  # noqa: E402
 
 from querycrew.config import Config  # noqa: E402
 from querycrew.executor import ExecResult  # noqa: E402
 from querycrew.state import Attempt, CallLog  # noqa: E402
+from querycrew.trace import to_jsonable  # noqa: E402
 
 QUESTION = {"question_id": 7, "db_id": "toy", "question": "How many members?",
             "evidence": "", "SQL": "SELECT COUNT(*) FROM member", "difficulty": "simple"}

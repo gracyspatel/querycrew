@@ -16,7 +16,6 @@ then prints the summary only, never per-question content.
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import statistics
 import sys
@@ -29,16 +28,14 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from pydantic import BaseModel  # noqa: E402
-
 from querycrew.agents.explainer import unsupported_numbers  # noqa: E402
 from querycrew.config import Config, load_config  # noqa: E402
-from querycrew.executor import ExecResult  # noqa: E402
 from querycrew.llm import make_llm  # noqa: E402
 from querycrew.schema import db_path  # noqa: E402
 from querycrew.scorer import pick_scored_sql, run_gold, score_against  # noqa: E402
 from querycrew.setups import SETUPS, build_graph, run_question  # noqa: E402
 from querycrew.state import QueryState  # noqa: E402
+from querycrew.trace import write_trace  # noqa: E402
 
 SPLITS_DIR = REPO_ROOT / "data/splits"
 GOLD_CHECK = REPO_ROOT / "data/gold_check.json"
@@ -203,34 +200,6 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "answers_with_unsupported_numbers": sum(bool(r.get("answer_unsupported_numbers")) for r in records),
         "explainer_errors": sum(bool(r.get("explainer_error")) for r in records),
     }
-
-
-# --- Traces -----------------------------------------------------------------------------
-
-
-def to_jsonable(value: Any, max_rows: int) -> Any:
-    """Make a state / node update JSON-safe. Result rows are capped at `max_rows`
-    (plus the full row_count) so traces stay small; the scorer never reads traces."""
-    if isinstance(value, BaseModel):
-        return value.model_dump()
-    if isinstance(value, ExecResult):
-        data = dataclasses.asdict(value)
-        data["rows"] = [list(r) for r in value.rows[:max_rows]]
-        data["rows_in_trace"] = len(data["rows"])
-        return to_jsonable(data, max_rows)
-    if isinstance(value, dict):
-        return {str(k): to_jsonable(v, max_rows) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [to_jsonable(v, max_rows) for v in value]
-    if isinstance(value, bytes):
-        return f"<{len(value)} bytes>"
-    return value
-
-
-def write_trace(path: Path, final: QueryState, steps: list[dict], max_rows: int) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    trace = {"steps": to_jsonable(steps, max_rows), "final_state": to_jsonable(dict(final), max_rows)}
-    path.write_text(json.dumps(trace, indent=2, default=str) + "\n")
 
 
 # --- Main -------------------------------------------------------------------------------
